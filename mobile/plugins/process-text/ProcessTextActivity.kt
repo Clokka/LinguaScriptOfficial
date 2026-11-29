@@ -133,6 +133,9 @@ class ProcessTextActivity : Activity() {
   private var detected = ""
   private var learning = ""
   private var native = ""
+  /** Our own backend (from ls-config.json), used when Google's free endpoint fails. */
+  private var backendUrl = ""
+  private var backendKey = ""
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -155,6 +158,8 @@ class ProcessTextActivity : Activity() {
       val cfg = JSONObject(File(filesDir, "ls-config.json").readText())
       learning = cfg.optString("learning", "")
       native = cfg.optString("native", "")
+      backendUrl = cfg.optString("url", "")
+      backendKey = cfg.optString("key", "")
     } catch (_: Exception) { }
     if (native.isEmpty()) native = Locale.getDefault().language.ifEmpty { "en" }
 
@@ -303,6 +308,29 @@ class ProcessTextActivity : Activity() {
     } catch (_: Exception) { null }
   }
 
+  /** Our own translate-word function (dictionary → Google API → AI). The backup
+   *  when the free Google endpoint fails. Null if it can't be reached. */
+  private fun backendTranslate(text: String, from: String, to: String): String? {
+    if (backendUrl.isEmpty() || backendKey.isEmpty()) return null
+    return try {
+      val conn = (URL("$backendUrl/functions/v1/translate-word").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 6000; readTimeout = 8000
+        doOutput = true
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("apikey", backendKey)
+        setRequestProperty("Authorization", "Bearer $backendKey")
+      }
+      val body = JSONObject().apply {
+        put("word", text); put("fromLanguage", from); put("toLanguage", to)
+      }
+      conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+      if (conn.responseCode !in 200..299) return null
+      val reply = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+      reply.optString("translation", "").trim().ifEmpty { null }
+    } catch (_: Exception) { null }
+  }
+
   /** Save / Review / "In your flashcards" button, depending on what the deck already knows. */
   private fun applyState() {
     when (state) {
@@ -340,6 +368,20 @@ class ProcessTextActivity : Activity() {
       if (res != null && res.second.startsWith(native) && learning.isNotEmpty() && learning != native) {
         val back = gtx(selected, native, learning)
         if (back != null) res = Pair(back.first, "$native>$learning")
+      }
+      // Google's free endpoint failed? Ask our own translator before giving up.
+      if (res == null || res.first.isEmpty()) {
+        val src = knownLanguage.ifEmpty { learning }
+        if (src.isNotEmpty() && src != native) {
+          val t = backendTranslate(selected, src, native)
+          if (t != null && !t.equals(selected, ignoreCase = true)) {
+            res = Pair(t, src)
+          } else if (knownLanguage.isEmpty()) {
+            // Maybe it's already in your own language: show it in the language you're learning.
+            val back = backendTranslate(selected, native, src)
+            if (back != null && !back.equals(selected, ignoreCase = true)) res = Pair(back, "$native>$src")
+          }
+        }
       }
       main.post {
         translating = false

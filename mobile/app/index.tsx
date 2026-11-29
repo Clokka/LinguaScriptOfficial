@@ -302,7 +302,14 @@ export default function AppScreen() {
               return;
             }
             if (msg.type === 'langs') {
-              FileSystem.writeAsStringAsync(CONFIG, JSON.stringify({ learning: msg.learning || '', native: msg.native || '' })).catch(() => {});
+              // url + key (the public anon key, already inside the app) let the native
+              // card ask our own translate-word function when Google's free endpoint fails.
+              FileSystem.writeAsStringAsync(CONFIG, JSON.stringify({
+                learning: msg.learning || '',
+                native: msg.native || '',
+                url: SUPABASE_URL,
+                key: SUPABASE_ANON_KEY,
+              })).catch(() => {});
               return;
             }
             if (msg.type === 'session' && msg.userId && msg.accessToken) {
