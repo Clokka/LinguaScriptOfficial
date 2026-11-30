@@ -364,6 +364,8 @@ const Flashcards = () => {
     ease_factor: c.ease_factor,
     interval_days: c.interval_days,
     review_count: c.review_count,
+    next_review: c.next_review,
+    state_changed_at: c.state_changed_at,
     image_url: c.image_url,
     lemma: c.lemma,
     lemma_translation: c.lemma_translation,

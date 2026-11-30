@@ -1,0 +1,186 @@
+/* Flashcard session, "Proposed" format. Every rule is scoped under .fcp so it
+   cannot leak into the rest of the app. Red / orange / green / gold / blue only
+   ever mark word states (brand rule). */
+.fcp {
+  --fcp-surface: #121216;
+  --fcp-surface2: #1a1a20;
+  --fcp-line: #2a2a32;
+  --fcp-fg: #f4f4f6;
+  --fcp-bg: #0a0a0c;
+  --fcp-muted: #a3a3b0;
+  --fcp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--fcp-fg);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.fcp button { font: inherit; color: inherit; cursor: pointer; }
+.fcp button:disabled { opacity: 0.35; cursor: default; }
+.fcp button:focus-visible,
+.fcp input:focus-visible { outline: 2px solid var(--fcp-fg); outline-offset: 2px; }
+
+/* top bar */
+.fcp-top { display: flex; align-items: center; gap: 10px; }
+.fcp-ib {
+  width: 44px; height: 44px; flex: none; border-radius: 50%;
+  border: 1px solid var(--fcp-line); background: var(--fcp-surface);
+  display: grid; place-items: center;
+}
+.fcp-segs { flex: 1; display: flex; gap: 4px; min-width: 0; }
+.fcp-segs i { flex: 1; height: 5px; border-radius: 3px; background: var(--fcp-line); transition: background 0.2s; }
+.fcp-segs i.on { background: var(--fcp-fg); }
+.fcp-segs i.cur { background: var(--fcp-muted); }
+.fcp-meta {
+  display: flex; justify-content: space-between; gap: 12px;
+  color: var(--fcp-muted); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+
+/* settings sheet */
+.fcp-sheet {
+  background: var(--fcp-surface2); border: 1px solid var(--fcp-line); border-radius: 20px;
+  padding: 16px; display: flex; flex-direction: column; gap: 14px;
+}
+.fcp-row { display: flex; flex-direction: column; gap: 8px; }
+.fcp-row > span { font-size: 13px; color: var(--fcp-muted); }
+.fcp-opt {
+  display: flex; gap: 3px; padding: 3px; border-radius: 12px;
+  background: var(--fcp-surface); border: 1px solid var(--fcp-line);
+}
+.fcp-opt button {
+  flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none;
+  font-weight: 600; font-size: 13.5px; color: var(--fcp-muted);
+}
+.fcp-opt button[aria-pressed="true"] { background: var(--fcp-fg); color: var(--fcp-bg); }
+.fcp-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-weight: 600; font-size: 14.5px; }
+.fcp-switch input { width: 20px; height: 20px; accent-color: var(--fcp-fg); }
+.fcp-linkbtn { background: none; border: 0; padding: 8px 0; text-align: left; color: var(--fcp-muted); text-decoration: underline; font-size: 13.5px; }
+
+/* card stage */
+.fcp-stage { position: relative; }
+.fcp-wrap {
+  position: relative; height: clamp(300px, 46dvh, 380px); perspective: 1100px;
+  touch-action: none; transition: transform 0.24s var(--fcp-ease), opacity 0.24s;
+}
+.fcp-card {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  transition: transform 0.18s var(--fcp-ease);
+}
+.fcp-card.is-flipped { transform: rotateY(180deg); }
+.fcp-face {
+  position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: var(--fcp-surface); border: 1px solid var(--fcp-line); border-radius: 26px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 22px; gap: 10px; overflow: hidden;
+}
+.fcp-back { transform: rotateY(180deg); }
+.fcp-lbl { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fcp-muted); }
+.fcp-word {
+  margin: 0; font-size: clamp(34px, 10vw, 50px); font-weight: 700; line-height: 1.05;
+  overflow-wrap: anywhere; text-wrap: balance; transition: color 0.25s;
+}
+.fcp-sub { margin: 0; color: var(--fcp-muted); font-size: 15px; }
+.fcp-hint { margin: 6px 0 0; color: var(--fcp-muted); font-size: 14px; }
+.fcp-divider { width: 64%; height: 1px; background: var(--fcp-line); margin: 6px 0 2px; }
+.fcp-ex { margin: 4px 0 0; max-width: 32ch; font-size: 15.5px; line-height: 1.4; text-wrap: balance; }
+.fcp-ex-t { margin: 0; max-width: 32ch; color: var(--fcp-muted); font-size: 13px; line-height: 1.4; }
+.fcp-hit { background: none; font-weight: 700; }
+.fcp-revealed { font-size: 34px; font-weight: 700; }
+.fcp-snd {
+  width: 48px; height: 48px; border-radius: 50%; margin-top: 4px;
+  border: 1px solid var(--fcp-line); background: var(--fcp-surface2);
+  display: grid; place-items: center;
+}
+.fcp-snd.big { width: 84px; height: 84px; }
+.fcp-snd:active { transform: scale(0.96); }
+
+/* swipe hints and the "moved" chip */
+.fcp-swipe {
+  position: absolute; z-index: 3; opacity: 0; pointer-events: none;
+  font-weight: 700; font-size: 15px; padding: 8px 14px; border-radius: 999px;
+  background: var(--fcp-fg); color: var(--fcp-bg);
+}
+.fcp-swipe.l { left: 8px; top: 12px; }
+.fcp-swipe.r { right: 8px; top: 12px; }
+.fcp-swipe.u { left: 50%; top: 12px; transform: translateX(-50%); }
+.fcp-chip {
+  position: absolute; left: 50%; top: 2px; z-index: 6; pointer-events: none;
+  transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  padding: 9px 14px; border-radius: 999px; white-space: nowrap; max-width: 100%;
+  background: var(--fcp-surface2); border: 1px solid var(--fcp-line);
+  font-weight: 600; font-size: 14px; animation: fcp-chip 1.3s var(--fcp-ease) forwards;
+}
+@keyframes fcp-chip {
+  0% { opacity: 0; margin-top: 8px; }
+  14% { opacity: 1; margin-top: 0; }
+  80% { opacity: 1; }
+  100% { opacity: 0; margin-top: -6px; }
+}
+.fcp-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+
+/* dock: answers sit in one fixed place */
+.fcp-dock { min-height: 128px; display: flex; flex-direction: column; gap: 10px; }
+.fcp-grades { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 10px; }
+.fcp-grades button {
+  min-height: 66px; border-radius: 18px; border: 1px solid var(--fcp-line);
+  background: var(--fcp-surface2); font-weight: 700; font-size: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  transition: transform 0.08s, opacity 0.15s;
+}
+.fcp-grades button small { font-weight: 500; font-size: 12px; color: var(--fcp-muted); }
+.fcp-grades button.primary { background: var(--fcp-fg); color: var(--fcp-bg); border-color: var(--fcp-fg); }
+.fcp-grades button.primary small { color: #50505a; }
+.fcp-grades button:active { transform: scale(0.97); }
+.fcp-grades.is-off button { opacity: 0.4; pointer-events: none; }
+.fcp-tip { margin: 0; text-align: center; font-size: 12.5px; color: var(--fcp-muted); text-wrap: balance; }
+
+.fcp-choices { display: grid; gap: 10px; }
+.fcp-choice {
+  min-height: 56px; border-radius: 16px; border: 1px solid var(--fcp-line);
+  background: var(--fcp-surface2); font-weight: 600; font-size: 16px; padding: 0 14px;
+}
+.fcp-choice.right { background: var(--fcp-fg); color: var(--fcp-bg); border-color: var(--fcp-fg); }
+.fcp-choice.wrong { border-color: rgba(255, 59, 48, 0.6); }
+.fcp-choice.dim { opacity: 0.4; }
+
+.fcp-typeform { display: flex; flex-direction: column; gap: 10px; }
+.fcp-typerow { display: flex; gap: 10px; }
+.fcp-typerow input {
+  flex: 1; min-width: 0; min-height: 56px; border-radius: 16px; padding: 0 16px;
+  border: 1px solid var(--fcp-line); background: var(--fcp-surface2); color: var(--fcp-fg);
+  font-family: inherit; font-weight: 600; font-size: 18px;
+}
+.fcp-typerow button {
+  min-height: 56px; border-radius: 16px; border: 0; padding: 0 20px;
+  background: var(--fcp-fg); color: var(--fcp-bg); font-weight: 700;
+}
+.fcp-accents { display: flex; gap: 8px; justify-content: center; }
+.fcp-accents button {
+  width: 46px; min-height: 44px; border-radius: 12px; border: 1px solid var(--fcp-line);
+  background: var(--fcp-surface); font-weight: 600; font-size: 17px;
+}
+
+/* finish */
+.fcp-done {
+  background: var(--fcp-surface); border: 1px solid var(--fcp-line); border-radius: 26px;
+  padding: 26px 20px; display: flex; flex-direction: column; gap: 16px; align-items: stretch;
+}
+.fcp-trophy { width: 40px; height: 40px; color: var(--fcp-fg); }
+.fcp-done h2 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.1; }
+.fcp-done p { margin: 0; color: var(--fcp-muted); }
+.fcp-moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fcp-moves li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; border-radius: 14px; background: var(--fcp-surface2); font-weight: 600;
+}
+.fcp-arrow { display: inline-flex; align-items: center; gap: 6px; color: var(--fcp-muted); font-size: 13px; font-weight: 500; }
+.fcp-btns { display: flex; gap: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fcp-wrap, .fcp-card, .fcp-chip { transition: none; animation-duration: 0.01s; }
+}
