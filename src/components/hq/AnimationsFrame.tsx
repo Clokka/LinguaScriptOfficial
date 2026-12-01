@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_FILM_LOADER, describeLoader, isFilmDesign, isFilmReveal, isLoaderId, type SiteConfig } from "@/lib/site/config";
+import { DEFAULT_FILM_LOADER, PAGE_LOADERS, describeLoader, isFilmDesign, isFilmReveal, isLoaderId, isPageLoader, type SiteConfig } from "@/lib/site/config";
 import { PublishDialog, useSite, type Pending } from "@/components/hq/useSite";
 
 const SRC = "/brand/site-studio.html?animations=1";
@@ -25,8 +25,8 @@ export default function AnimationsFrame({ site }: { site: ReturnType<typeof useS
       const d = e.data;
       if (!d || typeof d.lsHQ !== "string") return;
       if (d.lsHQ === "ready") sendDrafts("hello");
-      if (d.lsHQ === "pageLoader" && (d.id === "skeleton" || d.id === "brand")) {
-        setPending({ title: "Change the streaming startup screen?", lines: [`App & page loading → ${d.id === "brand" ? "Chameleon + colour word" : "Grey skeleton"}`], config: { ...site.base(), pageLoader: d.id } });
+      if (d.lsHQ === "pageLoader" && isPageLoader(d.id)) {
+        setPending({ title: "Change the streaming startup screen?", lines: [`App & page loading → ${PAGE_LOADERS[d.id]}`], config: { ...site.base(), pageLoader: d.id } });
       }
       if (d.lsHQ === "introLoader" && isLoaderId(d.id)) {
         const base = site.base();

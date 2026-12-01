@@ -147,7 +147,7 @@ export default function LabLanding({ theme }: { theme: LabTheme }) {
         </div>
       </section>
 
-      <footer className="wrap foot"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/cookies">Cookies</Link><Link to="/blog">Blog</Link><Link to="/for-schools">Schools</Link></footer>
+      <footer className="wrap foot"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/cookies">Cookies</Link><Link to="/blog">Blog</Link></footer>
     </div>
   );
 }

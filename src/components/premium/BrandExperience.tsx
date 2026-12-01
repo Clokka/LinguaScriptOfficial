@@ -69,6 +69,6 @@ export function LearningSteps() {
 export function SchoolSection() {
   return <section className="ls-section border-t border-border">
     <div className="mb-8 flex items-center gap-2 text-sm text-warning"><GraduationCap className="h-5 w-5" /> For schools & teachers</div>
-    <div className="grid items-start gap-10 lg:grid-cols-2"><div><h2 className="text-3xl font-bold leading-tight sm:text-4xl">Bring real language<br />into the classroom.</h2><p className="mt-5 max-w-lg leading-relaxed text-muted-foreground">Help students build vocabulary and practise pronunciation through films. Keep track of class activity and the words each student learns.</p><div className="mt-6 flex flex-wrap gap-3"><Button asChild><Link to="/for-schools">LinguaScript for schools<ArrowUpRight className="ml-2 h-4 w-4" /></Link></Button><Button asChild variant="outline"><Link to="/teacher">Teacher dashboard</Link></Button></div></div><VideoShowcase schoolOnly /></div>
+    <div className="grid items-start gap-10 lg:grid-cols-2"><div><h2 className="text-3xl font-bold leading-tight sm:text-4xl">Bring real language<br />into the classroom.</h2><p className="mt-5 max-w-lg leading-relaxed text-muted-foreground">Help students build vocabulary and practise pronunciation through films. Keep track of class activity and the words each student learns.</p><div className="mt-6 flex flex-wrap gap-3"><Button asChild variant="outline"><Link to="/teacher">Teacher dashboard</Link></Button></div></div><VideoShowcase schoolOnly /></div>
   </section>;
 }

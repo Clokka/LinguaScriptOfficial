@@ -12,7 +12,6 @@ export const HOME_PICKS: [string, string][] = [
   ["/landing-glass", "Liquid glass"],
   ["/landing-split", "Black / white split"],
   ["/landing-clear", "Clear page"],
-  ["/for-schools", "Schools"],
 ];
 
 export const LEGACY_HOME_PATHS: Record<string, string> = {

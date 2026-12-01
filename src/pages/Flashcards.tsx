@@ -414,7 +414,7 @@ const Flashcards = () => {
       </header>
 
       <div className="max-w-5xl mx-auto px-6 py-8 space-y-10">
-        <ExperienceNav />
+        <ExperienceNav flashcardsOnly />
         <div><p className="text-xs font-semibold text-warning">YOUR VOCABULARY</p><h2 className="mt-3 text-3xl font-bold">Meet it. Remember it.</h2></div>
         <MovingWords />
         {loading ? (

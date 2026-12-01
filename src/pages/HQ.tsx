@@ -263,7 +263,6 @@ function Today({ site, go, setPending }: { site: ReturnType<typeof useSite>; go:
           </dl>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm"><a href="/for-schools" target="_blank" rel="noopener">Open the school sales page <ExternalLink className="ml-2 h-3.5 w-3.5" /></a></Button>
           <Button variant="default" size="sm" onClick={() => go("schools")}>School enquiries</Button>
           <a href="/?sitepreview=live" target="_blank" rel="noopener"
             className="inline-flex items-center gap-1 rounded-full border border-white/10 px-3 py-1.5 text-sm">See the live site <ExternalLink className="h-3.5 w-3.5" /></a>

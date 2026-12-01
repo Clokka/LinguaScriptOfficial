@@ -26,7 +26,6 @@ const staticEntries: SitemapEntry[] = [
   { path: "/vs/language-reactor", changefreq: "monthly", priority: "0.8" },
   { path: "/chrome-extension", changefreq: "monthly", priority: "0.8" },
   { path: "/language-learning-psychology", changefreq: "monthly", priority: "0.8" },
-  { path: "/for-schools", changefreq: "monthly", priority: "0.8" },
   { path: "/polyglot", changefreq: "monthly", priority: "0.7" },
   { path: "/family", changefreq: "monthly", priority: "0.7" },
   { path: "/blog", changefreq: "weekly", priority: "0.8" },

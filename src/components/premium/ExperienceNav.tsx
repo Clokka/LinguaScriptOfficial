@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { BarChart3, BookOpen, GraduationCap, Play, Users, Volume2, Flame, Link2 } from "lucide-react";
+import { BarChart3, BookOpen, Play, Users, Volume2, Flame, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const SCHOOL_EXPERIENCES = [
@@ -12,12 +12,14 @@ export const SCHOOL_EXPERIENCES = [
   { slug: "connections", label: "AI connections", icon: Link2 },
 ] as const;
 
-export function ExperienceNav({ tour = false }: { tour?: boolean }) {
-  const destinations = tour ? SCHOOL_EXPERIENCES.map(x => ({ ...x, to: `/schools/tour/${x.slug}` })) : [
+export function ExperienceNav({ tour = false, flashcardsOnly = false }: { tour?: boolean; flashcardsOnly?: boolean }) {
+  // "Schools" is switched off for now, so it is not listed anywhere.
+  const destinations = tour ? SCHOOL_EXPERIENCES.map(x => ({ ...x, to: `/schools/tour/${x.slug}` })) : flashcardsOnly ? [
+    { label: "Flashcards", to: "/flashcards", icon: BookOpen },
+  ] : [
     { label: "Watch", to: "/discover", icon: Play },
     { label: "Flashcards", to: "/flashcards", icon: BookOpen },
     { label: "Progress", to: "/progress", icon: BarChart3 },
-    { label: "Schools", to: "/for-schools", icon: GraduationCap },
   ];
   return <nav className="ls-experience-nav" aria-label={tour ? "School product tour" : "Learning pages"}>
     {destinations.map(({ label, to, icon: Icon }) => <Button key={to} variant="ghost" asChild size="sm">

@@ -28,7 +28,6 @@ export function MarketingLayout({
             <BrandMark variant="lockup" size={32} />
           </Link>
           <nav className="flex items-center gap-4 text-sm text-muted-foreground">
-            <Link to="/for-schools" className="hover:text-foreground">Schools</Link>
             <Link to="/blog" className="hover:text-foreground">
               Blog
             </Link>
@@ -95,7 +94,6 @@ export function MarketingLayout({
           <div>
             <p className="mb-3 font-semibold text-foreground">More</p>
             <ul className="space-y-2">
-              <li><Link to="/for-schools" className="hover:text-foreground">For schools</Link></li>
               <li><Link to="/polyglot" className="hover:text-foreground">Polyglot plan</Link></li>
               <li><Link to="/family" className="hover:text-foreground">Family plan</Link></li>
               <li><Link to="/story" className="hover:text-foreground">Our story</Link></li>
