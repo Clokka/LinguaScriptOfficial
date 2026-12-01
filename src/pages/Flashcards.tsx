@@ -364,6 +364,8 @@ const Flashcards = () => {
     ease_factor: c.ease_factor,
     interval_days: c.interval_days,
     review_count: c.review_count,
+    next_review: c.next_review,
+    state_changed_at: c.state_changed_at,
     image_url: c.image_url,
     lemma: c.lemma,
     lemma_translation: c.lemma_translation,
@@ -412,7 +414,7 @@ const Flashcards = () => {
       </header>
 
       <div className="max-w-5xl mx-auto px-6 py-8 space-y-10">
-        <ExperienceNav />
+        <ExperienceNav flashcardsOnly />
         <div><p className="text-xs font-semibold text-warning">YOUR VOCABULARY</p><h2 className="mt-3 text-3xl font-bold">Meet it. Remember it.</h2></div>
         <MovingWords />
         {loading ? (

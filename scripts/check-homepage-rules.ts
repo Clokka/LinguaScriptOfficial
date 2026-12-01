@@ -17,9 +17,9 @@ assert.deepEqual(configuredHomePaths({ mode: "test", arms: [
 ] }), ["/landing6", "/landing5"]);
 
 // Unknown addresses cannot be applied and silently fall back to another design.
-const routes = ["/", "/landing6", "/for-schools", "/hq", "*"].map((path) => createElement(Route, { key: path, path, element: createElement("div") }));
+const routes = ["/", "/landing6", "/polyglot", "/hq", "*"].map((path) => createElement(Route, { key: path, path, element: createElement("div") }));
 assert.equal(isHomeRoute(routes, "/landing6"), true);
-assert.equal(isHomeRoute(routes, "/for-schools"), true);
+assert.equal(isHomeRoute(routes, "/polyglot"), true);
 assert.equal(isHomeRoute(routes, "/landing99"), false);
 assert.equal(isHomeRoute(routes, "/hq"), false);
 assert.equal(isHomeRoute(routes, "/"), false);

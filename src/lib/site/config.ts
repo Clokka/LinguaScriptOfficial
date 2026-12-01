@@ -26,7 +26,14 @@ export const BUILT_IN_LOADERS = {
   deck: "Deck colours drop in",
 } as const;
 export const LOADER_LABS = ["loading-experiences", "loading-screens", "loading-motion"] as const;
-export const PAGE_LOADERS = { skeleton: "Grey skeleton (fastest)", brand: "Chameleon + colour word" } as const;
+export const PAGE_LOADERS = {
+  skeleton: "Grey skeleton (fastest)",
+  brand: "Chameleon + colour word",
+  decks: "Five deck colours rising in turn",
+  pulse: "Logo in a spinning colour ring",
+} as const;
+export type PageLoaderId = keyof typeof PAGE_LOADERS;
+export const isPageLoader = (v: unknown): v is PageLoaderId => typeof v === "string" && Object.prototype.hasOwnProperty.call(PAGE_LOADERS, v);
 
 /** Older HQ choices (kept so History / roll back still work). New choices use `path`. */
 export type SitePage = { kind: "react"; page: ReactPageId } | { kind: "path"; path: string };
@@ -105,7 +112,7 @@ export function cleanConfig(c: any): SiteConfig | null {
   } : undefined;
   const disabledPages = Array.from(new Set((Array.isArray(c.disabledPages) ? c.disabledPages : [])
     .map((p: unknown) => (typeof p === "string" ? cleanHomePath(p) : null)).filter(Boolean) as string[])).slice(0, 50);
-  return { ...c, intro, pageLoader: c.pageLoader === "brand" ? "brand" : "skeleton", filmLoader: cleanFilm(c.filmLoader), disabledPages } as SiteConfig;
+  return { ...c, intro, pageLoader: isPageLoader(c.pageLoader) ? c.pageLoader : "skeleton", filmLoader: cleanFilm(c.filmLoader), disabledPages } as SiteConfig;
 }
 
 const CACHE = "ls.site.live.v1";

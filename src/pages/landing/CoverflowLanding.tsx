@@ -134,7 +134,7 @@ export default function CoverflowLanding() {
       <footer className="foot">
         <span>© LinguaScript Ltd</span>
         <a href="/learn">Learn</a><a href="/words">Word lists</a><Link to="/frequent-words">Most common words</Link>
-        <Link to="/for-schools">Schools</Link><Link to="/pricing">Pricing</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>
+        <Link to="/pricing">Pricing</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>
       </footer>
     </div>
   );

@@ -14,7 +14,7 @@ export default function Landing5() {
     <Seo title="LinguaScript — Language learning through film" description="Watch films, learn new vocabulary and practise pronunciation. LinguaScript brings language learning to students, schools and teachers." path="/" rawTitle />
     <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4"><Link to="/" aria-label="LinguaScript home"><BrandMark variant="lockup" size={32} /></Link>
-        <nav className="flex items-center gap-2"><Button asChild variant="ghost" size="sm" className="inline-flex"><Link to="/for-schools">For schools</Link></Button><Button asChild variant="ghost" size="sm"><Link to={user ? "/profile" : "/auth"}><UserRound className="mr-2 h-4 w-4" />{user ? "Profile" : "Sign in"}</Link></Button><Button asChild size="sm"><Link to={user ? "/browse" : "/onboarding"}>{user ? "Watch" : "Start free"}</Link></Button></nav>
+        <nav className="flex items-center gap-2"><Button asChild variant="ghost" size="sm"><Link to={user ? "/profile" : "/auth"}><UserRound className="mr-2 h-4 w-4" />{user ? "Profile" : "Sign in"}</Link></Button><Button asChild size="sm"><Link to={user ? "/browse" : "/onboarding"}>{user ? "Watch" : "Start free"}</Link></Button></nav>
       </div>
     </header>
     <main>
@@ -36,6 +36,6 @@ export default function Landing5() {
         <section className="ls-section border-t border-border"><div className="mb-8 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-3 text-xs font-semibold text-warning">LINGUASCRIPT PRO</p><h2 className="text-3xl font-bold">Your vocabulary, inside your AI.</h2><p className="mt-4 max-w-xl text-muted-foreground">MCP connects your own saved words and learning progress to ChatGPT or Claude. Sign in, grant access and practise with the vocabulary you actually need.</p></div><Button asChild variant="outline"><Link to="/ai">Connection guide<ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div><AIConnectionCards isPro={isPro} /><p className="mt-4 text-xs text-muted-foreground">Requires LinguaScript Pro and an eligible account with your chosen AI service. User-configured connections; no official partnership.</p></section>
       </div>
     </main>
-    <footer className="border-t border-border py-8"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-5 text-sm text-muted-foreground"><BrandMark size={28} /><div className="flex flex-wrap gap-5">{[["/for-schools","Schools"],["/pricing","Pricing"],["/explain","Product"],["/privacy","Privacy"],["/terms","Terms"]].map(([to,label])=><Link key={to} to={to}>{label}</Link>)}</div><span>© {new Date().getFullYear()} LinguaScript</span></div></footer>
+    <footer className="border-t border-border py-8"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-5 text-sm text-muted-foreground"><BrandMark size={28} /><div className="flex flex-wrap gap-5">{[["/pricing","Pricing"],["/explain","Product"],["/privacy","Privacy"],["/terms","Terms"]].map(([to,label])=><Link key={to} to={to}>{label}</Link>)}</div><span>© {new Date().getFullYear()} LinguaScript</span></div></footer>
   </div>;
 }
