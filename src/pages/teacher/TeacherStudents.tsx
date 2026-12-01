@@ -40,7 +40,18 @@ export default function TeacherStudents() {
     setBusy(false);
     if (error) { toast({ title: "Couldn't make invite links", description: error.message, variant: "destructive" }); return; }
     track("teacher_student_invited", { count: list.length });
-    toast({ title: `${data} invite link${data === 1 ? "" : "s"} ready`, description: "Copy each link and send it to that student. We don't email them." });
+    // Email each student their invite. The links still work if an email goes missing.
+    const { data: mail, error: mailErr } = await supabase.functions.invoke("send-school-invites", {
+      body: { school_id: group.school_id, group_name: group.name, emails: list },
+    });
+    const sent = mailErr ? 0 : (mail?.sent ?? 0);
+    toast({
+      title: `${data} invite${data === 1 ? "" : "s"} ready`,
+      description: mailErr
+        ? "The invite links are ready, but the emails didn't send. Copy each link and send it yourself."
+        : `${sent} email${sent === 1 ? "" : "s"} sent. You can also copy each link below.`,
+      variant: mailErr ? "destructive" : undefined,
+    });
     setEmails("");
     await reload();
   };
