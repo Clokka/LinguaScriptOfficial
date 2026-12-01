@@ -115,6 +115,8 @@ const TeacherStudents = lazy(() => import("./pages/teacher/TeacherStudents"));
 const TeacherWords = lazy(() => import("./pages/teacher/TeacherWords"));
 const TeacherCalendar = lazy(() => import("./pages/teacher/TeacherCalendar"));
 const MyClasses = lazy(() => import("./pages/MyClasses"));
+const Schools = lazy(() => import("./pages/Schools"));
+const SchoolTour = lazy(() => import("./pages/SchoolTour"));
 const Progress = lazy(() => import("./pages/Progress"));
 const GiftClaim = lazy(() => import("./pages/GiftClaim"));
 const MieoFrames = lazy(() => import("./pages/MieoFrames"));
@@ -255,10 +257,9 @@ const APP_ROUTES = (
                 <Route path="/vs/language-reactor" element={<VsLanguageReactorPage />} />
                 <Route path="/chrome-extension" element={<ChromeExtensionPage />} />
                 <Route path="/language-learning-psychology" element={<LearningSciencePage />} />
-                {/* LinguaScript for schools is switched off for now: these addresses go to the homepage. */}
-                <Route path="/for-schools" element={<Navigate to="/" replace />} />
-                <Route path="/schools" element={<Navigate to="/" replace />} />
-                <Route path="/schools/tour/:experience" element={<Navigate to="/" replace />} />
+                <Route path="/for-schools" element={<Schools />} />
+                <Route path="/schools" element={<Navigate to="/for-schools" replace />} />
+                <Route path="/schools/tour/:experience" element={<SchoolTour />} />
                 <Route path="/polyglot" element={<PolyglotPage />} />
                 <Route path="/family" element={<FamilyPage />} />
                 <Route path="/lingoscript" element={<Navigate to="/the-chameleon-method" replace />} />
