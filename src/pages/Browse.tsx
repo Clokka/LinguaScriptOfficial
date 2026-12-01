@@ -60,7 +60,6 @@ import { ProLockDialog } from "@/components/ProLockDialog";
 import { useDailyWordGoal } from "@/hooks/useDailyWordGoal";
 import { bumpActivity, mergeActivityByDate } from "@/lib/activityLog";
 import StreamingHubHeader from "@/components/premium/StreamingHubHeader";
-import { AIConnectionCards } from "@/components/premium/BrandExperience";
 
 const INTERESTS_BY_ID: Record<string, Interest> = Object.fromEntries(
   INTERESTS.map((i) => [i.id, i]),
@@ -481,7 +480,6 @@ const Browse = () => {
           ))}
         </nav>
         <div className="mx-3 mt-5 space-y-2 border-t border-border pt-4">
-          <Button variant="ghost" className="w-full justify-start" onClick={() => navigate("/ai")}>AI connections <Lock className="ml-auto h-4 w-4 text-warning" /></Button>
           <Button variant="ghost" className="w-full justify-start" onClick={() => navigate("/teacher")}>For teachers</Button>
           <Button variant="outline" className="w-full" onClick={() => navigate("/profile")}>My profile</Button>
         </div>
@@ -806,7 +804,6 @@ const HomeTab = ({
       </div>
       </div>
 
-      <section className="border-t border-border pt-8"><div className="mb-5 flex items-center justify-between gap-3"><h2 className="text-xl font-bold">Your words. Your AI practice.</h2><Button variant="ghost" onClick={() => navigate("/ai")}>How it works</Button></div><AIConnectionCards isPro={isPro} /></section>
 
       {/* Subtle entry to the full analytics page. */}
       <div className="pt-4">
