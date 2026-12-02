@@ -9,7 +9,6 @@ export const SCHOOL_EXPERIENCES = [
   { slug: "progress", label: "Progress", icon: BarChart3 },
   { slug: "teachers", label: "Teacher dashboard", icon: Users },
   { slug: "habits", label: "Goals & friends", icon: Flame },
-  { slug: "connections", label: "AI connections", icon: Link2 },
 ] as const;
 
 export function ExperienceNav({ tour = false, flashcardsOnly = false }: { tour?: boolean; flashcardsOnly?: boolean }) {
