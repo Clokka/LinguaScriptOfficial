@@ -3,6 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { hasActivePro } from "@/lib/proAccess";
 import { hasSpeechSynthesis, speakViaCloud } from "@/lib/cloudSpeech";
+import { playStoredWordAudio } from "@/lib/wordAudio";
 import {
   addLanguageProfile,
   getLanguageProfile,
@@ -219,6 +220,9 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
 
   const speak = async (text: string, lang?: string) => {
     if (!text || typeof window === "undefined") return;
+    // The clip made when the word was saved plays first: the same clear voice every time, no waiting.
+    const storedLang = (lang || languageContext || "").toLowerCase();
+    if (storedLang && (await playStoredWordAudio(storedLang, text))) return;
     // Android's WebView (the LinguaScript app) has no speechSynthesis at all,
     // so the play button was silent there. Use the cloud voice instead.
     if (!hasSpeechSynthesis()) {

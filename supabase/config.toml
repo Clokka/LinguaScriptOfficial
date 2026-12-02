@@ -44,3 +44,6 @@ verify_jwt = true
 
 [functions.stremio-addon]
 verify_jwt = false
+
+  [functions.word-audio]
+    verify_jwt = false
