@@ -242,7 +242,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
 
-  const persist = (id: string, patch: Record<string, unknown>) => {
+  const persist = (id: string, patch: Record<string, unknown>, attempt = 1) => {
     if (!user || id.startsWith("guest-")) return;
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
     void Promise.resolve(
@@ -254,7 +254,15 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
         if (error) throw error;
         if (!data) throw new Error(`No saved_words row updated for ${id}`);
       })
-      .catch((err) => console.error("[SRS] failed to persist review", err));
+      .catch((err) => {
+        console.error("[SRS] failed to persist review", err);
+        // Try once more after a short pause, then tell the learner so the deck isn't silently wrong.
+        if (attempt < 2) { setTimeout(() => persist(id, patch, attempt + 1), 1500); return; }
+        toast.error("Couldn't save that answer", {
+          description: "Check your connection. The card may not move until it saves.",
+          duration: 6000,
+        });
+      });
   };
 
   const logReview = () => {
@@ -325,6 +333,13 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
       { wasGreen: prevState === "green", isGreen: newState === "green" },
     );
     const changedAt = newState !== prevState ? new Date().toISOString() : null;
+    if (newState !== prevState) {
+      const deckName = { red: "Red", orange: "Orange", green: "Green" } as const;
+      toast(`Moved to ${deckName[newState]}`, {
+        description: newState === "green" ? "Next review in 5 minutes" : undefined,
+        duration: 1800,
+      });
+    }
     const patch = {
       state: newState,
       times_correct: newTimes,
@@ -744,7 +759,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
 
         {kind === "flip" && revealed && (
           <>
-            <span className="fcp-swipe l" style={{ opacity: drag && drag.dx < 0 && Math.abs(drag.dx) > Math.abs(drag.dy) ? Math.min(1, -drag.dx / 90) : 0 }}>Again</span>
+            <span className="fcp-swipe l" style={{ opacity: drag && drag.dx < 0 && Math.abs(drag.dx) > Math.abs(drag.dy) ? Math.min(1, -drag.dx / 90) : 0 }}>Don't know</span>
             <span className="fcp-swipe r" style={{ opacity: drag && drag.dx > 0 && drag.dx > -drag.dy ? Math.min(1, drag.dx / 90) : 0 }}>Good</span>
             <span className="fcp-swipe u" style={{ opacity: drag && -drag.dy > Math.abs(drag.dx) ? Math.min(1, -drag.dy / 90) : 0 }}>Easy</span>
           </>
@@ -819,7 +834,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
           <>
             <div className={cn("fcp-grades", !revealed && "is-off")}>
               <button type="button" onClick={() => grade("again", "left")} disabled={!revealed || busy}>
-                Again<small>in a few cards</small>
+                Don't know<small>back to red</small>
               </button>
               <button type="button" className="primary" onClick={() => grade("good", "right")} disabled={!revealed || busy}>
                 Good<small>{previewLabel(previews.good)}</small>
@@ -829,7 +844,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
               </button>
             </div>
             <p className="fcp-tip">
-              {revealed ? "Swipe: left Again · right Good · up Easy" : "Tap the card to reveal"}
+              {revealed ? "Swipe: left Don't know · right Good · up Easy" : "Tap the card to reveal"}
             </p>
           </>
         )}
