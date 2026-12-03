@@ -93,9 +93,16 @@ class WordOverlayView(
     super.onDetachedFromWindow()
   }
 
+  /** Live mode only: "colour" recolours the word itself, "underline" draws a bar under it. */
+  private var liveStyle = "underline"
+  fun setLiveStyle(next: String) {
+    liveStyle = next
+    invalidate()
+  }
+
   override fun onDraw(canvas: Canvas) {
     for (h in coloured) {
-      if (live) drawUnderline(canvas, h)
+      if (live) { if (liveStyle == "colour") drawText(canvas, h) else drawUnderline(canvas, h) }
       else if (h.colour == DeckStore.COMMON || h.busy) drawRing(canvas, h) else drawText(canvas, h)
     }
     drawPill(canvas)
