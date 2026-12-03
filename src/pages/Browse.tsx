@@ -45,6 +45,7 @@ import { ActiveLanguageBadge } from "@/components/ActiveLanguageBadge";
 import { INTERESTS, type Interest } from "@/lib/interests";
 import { PersonalizedRails } from "@/components/PersonalizedRails";
 import { HomeCatalogRows } from "@/components/HomeCatalogRows";
+import { HomeworkCard } from "@/components/HomeworkCard";
 import { ContinueWatchingRail } from "@/components/ContinueWatchingRail";
 import { DiscoverCatalog } from "@/components/DiscoverCatalog";
 import { useLinguaScriptStatus } from "@/hooks/useLinguaScriptStatus";
@@ -751,6 +752,7 @@ const HomeTab = ({
     <div className="space-y-8">
       <div className="relative">
       <div className="space-y-8">
+      <HomeworkCard />
       <ContinueWatchingRail />
 
       {/* Live YouTube recommendations by onboarding hobby + learning language.

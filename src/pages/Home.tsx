@@ -17,6 +17,7 @@ import { isDueGold, isBlue, normalizeToken } from "@/lib/vocab";
 import { loadShares, filmCoverage, type FilmCoverage } from "@/lib/filmCoverage";
 import { isInApp } from "@/components/AppWelcome";
 import { AppTabs } from "@/components/AppTabs";
+import { HomeworkCard } from "@/components/HomeworkCard";
 
 interface Row { word: string; state: string; next_review: string | null; interval_days: number | null; state_changed_at: string | null; created_at: string | null; green_revealed_at?: string | null }
 interface Counts { red: number; orange: number; green: number; gold: number; blue: number }
@@ -107,6 +108,8 @@ export default function Home() {
           <h1 className="text-2xl font-extrabold">Hi{name ? ` ${name}` : ""} 👋</h1>
           {last && <p className="mt-1 text-sm text-muted-foreground">Last saved: <b className="text-foreground" translate="no">{last.word}</b></p>}
         </div>
+
+        <HomeworkCard />
 
         {rows === null ? <Skeleton className="h-24 w-full" /> : (
           <GlassCard glow className="flex items-center justify-between gap-3 p-5">
