@@ -555,10 +555,14 @@ class BubbleService : Service() {
     val items: List<Pair<String, () -> Unit>> = if (live != null) listOf(
       "⏸  Pause and tap words" to { pauseLive() },
       "⏹  Stop live colours" to { stopLive(); Toast.makeText(this, "Live colours off", Toast.LENGTH_SHORT).show() },
+      liveStyleLabel() to { toggleLiveStyle() },
+      "ℹ️  How it reads your screen" to { showExplainer(null) },
       "📱  Open LinguaScript" to { openApp() },
     ) else listOf(
       "🎨  Colour this screen" to { onBubbleTap() },
-      "🔴  Live colours" to { startLiveRequest() },
+      "🔴  Live colours" to { if (prefs().getBoolean("explainer_seen", false)) startLiveRequest() else showExplainer { startLiveRequest() } },
+      liveStyleLabel() to { toggleLiveStyle() },
+      "ℹ️  How it reads your screen" to { showExplainer(null) },
       "📱  Open LinguaScript" to { openApp() },
     )
     val box = android.widget.LinearLayout(this).apply {
@@ -598,6 +602,41 @@ class BubbleService : Service() {
   private fun hideMenu() {
     menu?.let { runCatching { wm.removeView(it) } }
     menu = null
+  }
+
+  // ── Live words: colour or underline, and the "how it reads your screen" note ──
+
+  private fun prefs() = getSharedPreferences("ls-bubble", MODE_PRIVATE)
+  private fun liveStyle() = prefs().getString("live_style", "underline") ?: "underline"
+
+  private fun liveStyleLabel() =
+    if (liveStyle() == "colour") "✏️  Live words: colour (tap to change)" else "✏️  Live words: underline (tap to change)"
+
+  private fun toggleLiveStyle() {
+    val next = if (liveStyle() == "colour") "underline" else "colour"
+    prefs().edit().putString("live_style", next).apply()
+    live?.view?.setLiveStyle(next)
+    Toast.makeText(this, if (next == "colour") "Words will be coloured" else "Words will be underlined", Toast.LENGTH_SHORT).show()
+  }
+
+  /** Plain-English note on screen reading. [then] runs after "Got it" (the first time, before the screen-share question). */
+  private fun showExplainer(then: (() -> Unit)?) {
+    val ctx = android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+    val dialog = android.app.AlertDialog.Builder(ctx)
+      .setTitle("LinguaScript reads the words on your phone")
+      .setMessage(
+        "When you turn on live colours, LinguaScript looks at the words on your screen and colours the ones in your decks.\n\n" +
+        "The words are read on your phone. Nothing is uploaded, and screens are not kept.\n\n" +
+        "The red dot in the top bar is Android's sign that the screen is being read. It shows for as long as live colours are on.\n\n" +
+        "Tap 🦎 to pause on a line. Hold 🦎 to stop.")
+      .setPositiveButton("Got it") { d, _ ->
+        d.dismiss()
+        prefs().edit().putBoolean("explainer_seen", true).apply()
+        then?.invoke()
+      }
+      .create()
+    dialog.window?.setType(overlayType())
+    dialog.show()
   }
 
   // ── 🔴 Live colours ─────────────────────────────────────────────────────────
@@ -721,6 +760,7 @@ class BubbleService : Service() {
   private fun showLiveOverlay(s: Live) {
     closeOverlay()
     val view = WordOverlayView(this, emptyList(), style, ::onWordTap, ::closeOverlay, live = true)
+    view.setLiveStyle(liveStyle())
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, overlayType(),
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
