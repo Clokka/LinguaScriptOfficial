@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { track } from "@/lib/analytics";
 
 /** The LinguaScript Stremio add-on (supabase/functions/stremio-addon). See docs/MEDIA_COMPATIBILITY.md. */
-const ADDON_HOST = "ffephracinqeylfhqkiz.supabase.co/functions/v1/stremio-addon";
+// Follows whichever backend the website uses, so it can never point at an old one.
+const ADDON_HOST = `${String(import.meta.env.VITE_SUPABASE_URL).replace(/^https?:\/\//, "")}/functions/v1/stremio-addon`;
 
 const LANGS: Record<string, string> = {
   fr: "French", es: "Spanish", de: "German", it: "Italian", pt: "Portuguese", ja: "Japanese", ko: "Korean",
