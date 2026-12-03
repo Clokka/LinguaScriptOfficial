@@ -74,7 +74,6 @@ export default function TeacherNewClip() {
           <Link to="/teacher/clips" className={outlineBtn}>See clip lessons</Link>
           <button type="button" className={outlineBtn} onClick={() => { setDone(null); setLink(""); setNote(""); setDue(""); }}>Set another</button>
         </div>
-        <p className="m-0 text-xs text-[#8E8E98]">Due dates also appear in your Google Calendar automatically once you've subscribed on the <Link to="/teacher/calendar" className="text-[#34C759]">Calendar</Link> page.</p>
       </section>
     );
   }

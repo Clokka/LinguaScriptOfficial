@@ -2,14 +2,10 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useTeacher, initials, FINISHED_PCT, type Clip } from "@/lib/classroom/teacherData";
-import { ClipCard, EmptyCard, Icon, PageHeader, PrivacyLine, SectionTitle, StatTile, StatusPill, cardCls, linkCls, outlineBtn, primaryBtn, softBtn } from "./ui";
+import { ClipCard, EmptyCard, Icon, PageHeader, PrivacyLine, SectionTitle, StatTile, StatusPill, cardCls, linkCls, outlineBtn, primaryBtn } from "./ui";
 import { downloadClipCsv } from "./csv";
 
 const DAY = 86400000;
-const WORD_STATES = [
-  { label: "New", color: "#FF5A4F" }, { label: "Learning", color: "#FF9F0A" }, { label: "Known", color: "#34C759" },
-  { label: "Review due", color: "#FFD60A" }, { label: "100% known", color: "#6C8CF2" },
-];
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -56,11 +52,10 @@ export default function TeacherToday() {
         <StatTile label="Finished" value={pctFinished == null ? "–" : `${pctFinished}%`} color={pctFinished == null ? undefined : "#34C759"}
           caption={withLive.length ? `${finished.length} of ${withLive.length} students` : "No students on a clip yet"} />
         <StatTile label="Words green" value={avgGreen == null ? "–" : `${avgGreen}%`} caption="Average on live clips" />
-        <StatTile label="Tricky words" value="–" color="#FF9F0A" caption="Shows after the clip check" />
       </section>
 
-      <div className="flex flex-wrap items-start gap-6">
-        <section aria-labelledby="clips-h" className="flex min-w-0 flex-[2_1_520px] flex-col gap-3.5">
+      <div className="flex flex-col gap-6">
+        <section aria-labelledby="clips-h" className="flex min-w-0 flex-col gap-3.5">
           <SectionTitle id="clips-h" right={<Link to="/teacher/clips" className={linkCls}>See all</Link>}>Clip lessons</SectionTitle>
           {live.length === 0 && (
             <EmptyCard title="No clips live" action={<Link to="/teacher/clips/new" className={primaryBtn}><Icon.plus />New clip lesson</Link>}>
@@ -70,29 +65,6 @@ export default function TeacherToday() {
           {live.slice(0, 3).map((c, i) => <ClipCard key={c.id} clip={c} index={i} />)}
         </section>
 
-        <aside aria-labelledby="words-h" className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5">
-          <SectionTitle id="words-h">Class words</SectionTitle>
-          <div className={`${cardCls} flex flex-col gap-4 p-5`}>
-            <span className="text-[13px] text-[#8E8E98]">Key words from this week's clips</span>
-            <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-[#232329]" aria-hidden="true" />
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px]">
-              {WORD_STATES.map((w) => (
-                <span key={w.label} className="flex items-center gap-2 text-[#A1A1AA]">
-                  <i className="h-2 w-2 rounded-full" style={{ background: w.color }} />{w.label}<b className="ml-auto text-[#F2F2F5]">–</b>
-                </span>
-              ))}
-            </div>
-            <p className="m-0 text-xs text-[#8E8E98]">Fills in when students take the 5-question check after a clip.</p>
-          </div>
-          <div className={`${cardCls} flex flex-col gap-3.5 p-5`}>
-            <div className="flex items-baseline justify-between">
-              <span className="text-[15px] font-bold">Tricky for the class</span>
-              <span className="text-xs text-[#8E8E98]">missed in the check</span>
-            </div>
-            <p className="m-0 text-sm text-[#A1A1AA]">Words most of the class gets wrong will show here, ringed in orange.</p>
-            <Link to="/teacher/calendar" className={softBtn}>Plan your next lesson</Link>
-          </div>
-        </aside>
       </div>
 
       {focus && (

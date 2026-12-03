@@ -19,8 +19,6 @@ const NAV = [
   { to: "/teacher", label: "Today", icon: Icon.home, end: true },
   { to: "/teacher/clips", label: "Clip lessons", icon: Icon.film },
   { to: "/teacher/students", label: "Students", icon: Icon.users },
-  { to: "/teacher/words", label: "Class words", icon: Icon.book },
-  { to: "/teacher/calendar", label: "Calendar", icon: Icon.calendar },
 ];
 
 export default function TeacherLayout() {
