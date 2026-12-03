@@ -761,7 +761,7 @@ const Watch = () => {
       }
 
       // ── Case B: User-pasted YouTube link — auto-fetch + auto-translate ──
-      const primaryLang = learningLanguage || film.language || "fr";
+      const primaryLang = film.language || learningLanguage || "fr";
       const secondaryLang = nativeLanguage || "en";
       const ytId = getYouTubeId(film.url);
 
@@ -825,7 +825,7 @@ const Watch = () => {
   // We re-run when learning language changes (different deck applies).
   useEffect(() => {
     if (!film || subtitles.length === 0) return;
-    const lang = (film.is_public ? (film.language || learningLanguage) : learningLanguage) || "fr";
+    const lang = film.language || learningLanguage || "fr";
     let cancelled = false;
     (async () => {
       const comp = await computeVideoComprehension(user?.id ?? null, film.id, lang);
@@ -913,7 +913,7 @@ const Watch = () => {
               // reflects any words promoted during this very watch.
               (async () => {
                 if (!film) { setShowReinforce(true); return; }
-                const lang = (film.is_public ? (film.language || learningLanguage) : learningLanguage) || "fr";
+                const lang = film.language || learningLanguage || "fr";
                 const comp = await computeVideoComprehension(user?.id ?? null, film.id, lang);
                 setComprehension(comp);
                 let durSec = 0;
@@ -1803,7 +1803,7 @@ const Watch = () => {
           open={showReinforce}
           filmId={film.id}
           filmTitle={film.title}
-          language={(film.is_public ? (film.language || learningLanguage) : learningLanguage) || "fr"}
+          language={film.language || learningLanguage || "fr"}
           result={sessionResult}
           comprehension={comprehension}
           durationMinutes={sessionDurationMin}

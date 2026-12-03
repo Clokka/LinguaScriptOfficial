@@ -1,6 +1,7 @@
 // /teacher/clips/new — set a clip lesson for a group.
-// Accepts a LinguaScript /watch/<id> link or a YouTube link to a video that is
-// already in LinguaScript. Due dates flow into Google Calendar through the
+// Accepts a LinguaScript /watch/<id> link or any YouTube link. A new YouTube
+// video is added as a private film (only the teacher and their class can open
+// it) and its subtitles are saved now, so students don't need Pro. Due dates flow into Google Calendar through the
 // private feed (/teacher/calendar).
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -9,32 +10,74 @@ import { useToast } from "@/hooks/use-toast";
 import { track } from "@/lib/analytics";
 import { useTeacher } from "@/lib/classroom/teacherData";
 import { lessonTemplateUrl } from "@/lib/classroom/calendar";
+import { useAuth } from "@/hooks/useAuth";
+import { LANGUAGES, getLanguageLabel, subtitlesLookLikeWrongLanguage } from "@/lib/languages";
+import { ensureSubtitleTracks } from "@/lib/subtitleSync";
 import { Icon, PageHeader, cardCls, inputCls, outlineBtn, primaryBtn } from "./ui";
 
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const YT_RE = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i;
 
-async function findFilm(link: string): Promise<{ id: string; title: string } | { error: string }> {
+type Found = { id: string; title: string } | { error: string };
+
+async function findFilm(link: string, language: string, userId: string): Promise<Found> {
+  const yt = link.match(YT_RE)?.[1];
+  if (yt) return findOrAddYouTube(yt, language, userId);
   const uuid = link.match(UUID_RE)?.[0];
   if (uuid) {
     const { data } = await supabase.from("films").select("id, title").eq("id", uuid).maybeSingle();
     return data ?? { error: "That LinguaScript video wasn't found." };
   }
-  const yt = link.match(YT_RE)?.[1];
-  if (yt) {
-    const { data } = await supabase.from("films").select("id, title").ilike("url", `%${yt}%`).limit(1).maybeSingle();
-    return data ?? { error: "That YouTube video isn't in LinguaScript yet. Open it once in LinguaScript (Discover → paste link), then paste the LinguaScript link here." };
+  return { error: "Paste a YouTube link or a LinguaScript video link (linguascript.co.uk/watch/…)." };
+}
+
+async function findOrAddYouTube(ytId: string, language: string, userId: string): Promise<Found> {
+  const url = `https://www.youtube.com/watch?v=${ytId}`;
+  // Reuse a library film, or one this teacher already added in this language.
+  const { data: rows, error: findError } = await supabase.from("films").select("id, title, is_public")
+    .eq("url", url).eq("language", language).or(`is_public.eq.true,created_by.eq.${userId}`);
+  if (findError) return { error: findError.message };
+  let film = rows?.find((r) => r.is_public) ?? rows?.[0];
+
+  if (!film) {
+    let title = "YouTube video";
+    try {
+      const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`);
+      if (res.ok) title = (await res.json()).title || title;
+    } catch { /* the title is nice to have */ }
+    const { data, error } = await supabase.from("films").insert({
+      title, url, thumbnail_url: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
+      language, is_public: false, created_by: userId,
+    }).select("id, title, is_public").single();
+    if (error || !data) return { error: error?.message || "Couldn't add that video." };
+    film = data;
   }
-  return { error: "Paste a LinguaScript video link (linguascript.co.uk/watch/…) or a YouTube link." };
+
+  if (!film.is_public) {
+    const noSubs = `Couldn't get ${getLanguageLabel(language)} subtitles for that video. Check the video language and that it has captions. (Loading a brand new video also needs Pro and has a daily limit.)`;
+    try {
+      // Same language twice = only save the original track; each student's
+      // translation is made when they watch.
+      const { primary } = await ensureSubtitleTracks({
+        filmId: film.id, videoId: ytId, primaryLanguage: language, secondaryLanguage: language,
+      });
+      if (!primary.length || subtitlesLookLikeWrongLanguage(primary, language)) return { error: noSubs };
+    } catch {
+      return { error: noSubs };
+    }
+  }
+  return film;
 }
 
 export default function TeacherNewClip() {
   const { groups, reload } = useTeacher();
   const { toast } = useToast();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [groupId, setGroupId] = useState(params.get("group") || groups[0]?.school_id || "");
   const [link, setLink] = useState(params.get("video") || "");
+  const [language, setLanguage] = useState("en");
   const [note, setNote] = useState("");
   const [due, setDue] = useState("");
   const [time, setTime] = useState("18:00");
@@ -42,10 +85,10 @@ export default function TeacherNewClip() {
   const [done, setDone] = useState<{ title: string; filmId: string; group: string; dueAt: Date | null } | null>(null);
 
   const save = async () => {
-    if (!groupId) return;
+    if (!groupId || !user) return;
     setBusy(true);
-    const film = await findFilm(link.trim());
-    if ("error" in film) { setBusy(false); toast({ title: "Check the video link", description: film.error, variant: "destructive" }); return; }
+    const film = await findFilm(link.trim(), language, user.id);
+    if ("error" in film) { setBusy(false); toast({ title: "Couldn't use that video", description: film.error, variant: "destructive" }); return; }
     const dueAt = due ? new Date(`${due}T${time || "23:59"}:00`) : null;
     const { error } = await supabase.rpc("create_class_assignment", {
       _school_id: groupId, _film_id: film.id, _note: note.trim() || null, _due_at: dueAt ? dueAt.toISOString() : null,
@@ -91,9 +134,17 @@ export default function TeacherNewClip() {
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#8E8E98]">
           Video link
           <input className={inputCls} value={link} required onChange={(e) => setLink(e.target.value)}
-            placeholder="linguascript.co.uk/watch/… or a YouTube link" />
-          <span className="text-xs font-normal">Tip: open any video in LinguaScript, then copy the address bar.</span>
+            placeholder="https://www.youtube.com/watch?v=…" />
+          <span className="text-xs font-normal">Paste any YouTube link with subtitles.</span>
         </label>
+        {YT_RE.test(link) && (
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#8E8E98]">
+            Language spoken in the video
+            <select className={inputCls} value={language} onChange={(e) => setLanguage(e.target.value)}>
+              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+            </select>
+          </label>
+        )}
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#8E8E98]">
           Note for students (optional)
           <input className={inputCls} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Watch twice and save 5 words" />
@@ -109,7 +160,7 @@ export default function TeacherNewClip() {
           </label>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <button type="submit" className={primaryBtn} disabled={busy || !link.trim() || !groupId}><Icon.plus />{busy ? "Setting…" : "Set clip"}</button>
+          <button type="submit" className={primaryBtn} disabled={busy || !link.trim() || !groupId}><Icon.plus />{busy ? "Adding video…" : "Set clip"}</button>
           <button type="button" className={outlineBtn} onClick={() => navigate(-1)}>Cancel</button>
         </div>
       </form>

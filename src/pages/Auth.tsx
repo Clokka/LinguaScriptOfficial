@@ -66,7 +66,7 @@ const Auth = () => {
   const { t } = useT();
   const [searchParams] = useSearchParams();
   const inviteToken = searchParams.get("invite");
-  const next = searchParams.get("next") || "/discover";
+  const next = searchParams.get("next") || (inviteToken ? "/classes" : "/discover");
   const { toast } = useToast();
   const phoneState = searchParams.get("phone");
   const pendingPhoneState = useRef("");
@@ -128,6 +128,16 @@ const Auth = () => {
   useEffect(() => {
     const url = window.location.hash + window.location.search;
     if (!/access_token=|[?&]code=/.test(url) || searchParams.get("ext") === "1") return;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) void finishSignIn();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // An invite link opened by someone already signed in: join the class now.
+  // (Redirect logins are handled above.)
+  useEffect(() => {
+    if (!inviteToken || /access_token=|[?&]code=/.test(window.location.hash + window.location.search)) return;
     void supabase.auth.getSession().then(({ data }) => {
       if (data.session) void finishSignIn();
     });
