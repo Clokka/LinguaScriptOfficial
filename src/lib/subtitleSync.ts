@@ -37,6 +37,8 @@ export async function loadStoredSubtitleTracks(
       .order("sort_order", { ascending: true }),
   ]);
 
+  if (primaryRes.error) throw primaryRes.error;
+  if (secondaryRes.error) throw secondaryRes.error;
   return {
     primary: mapRowsToSegments(primaryRes.data || []),
     secondary: mapRowsToSegments(secondaryRes.data || []),
@@ -112,7 +114,8 @@ export async function persistSubtitleTrack(
     return;
   }
 
-  await supabase.from("subtitles").delete().eq("film_id", filmId).eq("language", language);
+  const { error: deleteError } = await supabase.from("subtitles").delete().eq("film_id", filmId).eq("language", language);
+  if (deleteError) throw deleteError;
 
   for (let i = 0; i < subtitles.length; i += 100) {
     const batch = subtitles.slice(i, i + 100).map((subtitle, index) => ({

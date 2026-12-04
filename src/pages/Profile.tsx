@@ -298,6 +298,7 @@ const Profile = () => {
     <div className="ls-cinema min-h-screen bg-background relative">
       <PremiumHeader title="Your Profile" onBack={() => navigate("/")} />
       <div className="relative z-10 max-w-xl mx-auto px-4 sm:px-6 pt-6 pb-28 sm:py-10">
+        <Button variant="outline" className="mb-5" onClick={() => navigate("/classes")}>My classes</Button>
         {/* Hero: photo with a glowing ring, name, email */}
         <GlassCard accent="green" glow className="ls-shine mb-5 overflow-hidden p-5 sm:p-6">
           <div className="flex items-center gap-5">

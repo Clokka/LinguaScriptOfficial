@@ -32,6 +32,7 @@ export default function MyClasses() {
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [leaving, setLeaving] = useState<ClassRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [feedToken, setFeedToken] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,7 +40,9 @@ export default function MyClasses() {
   }, [authLoading, user, navigate]);
 
   const load = async () => {
-    const [s, t] = await Promise.all([supabase.rpc("my_schools"), supabase.rpc("my_class_tasks")]);
+    setLoadError(false);
+    const [s, t] = await Promise.all([supabase.rpc("my_schools"), supabase.rpc("my_class_tasks")]).catch(() => [{ data: null, error: true }, { data: null, error: true }]);
+    if (s.error || t.error) { setLoadError(true); setClasses((prev) => prev ?? []); return; }
     setClasses((s.data || []).filter((r) => r.member_role === "student").map((r) => ({ school_id: r.school_id, name: r.name })));
     setTasks((t.data || []) as TaskRow[]);
   };
@@ -92,7 +95,8 @@ export default function MyClasses() {
           </section>
         )}
 
-        {classes.length === 0 && (
+        {loadError && <div role="alert" className="space-y-3"><p>We couldn't load your classes. Your lessons haven't been removed.</p><Button onClick={() => void load()}>Retry</Button></div>}
+        {!loadError && classes.length === 0 && (
           <p className="text-muted-foreground text-sm">You're not in any class. If your teacher sent you an invite link, open it to join.</p>
         )}
 
@@ -114,6 +118,7 @@ export default function MyClasses() {
                     <p className="font-medium truncate">{t.title}</p>
                     {t.due_at && <p className="text-xs text-muted-foreground">Due {new Date(t.due_at).toLocaleDateString()}</p>}
                     {t.note && <p className="text-sm">{t.note}</p>}
+                    <span className="text-sm text-primary inline-flex items-center gap-1 mt-1"><Play className="h-3 w-3" />Watch lesson</span>
                   </div>
                 </Link>
               ))}

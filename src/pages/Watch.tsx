@@ -408,12 +408,14 @@ declare global {
 const Watch = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { isPro } = useSubscription();
   const { onWordSaved, onVideoFinished } = useUpgradeTrigger(isPro);
   const savedTodayRef = useRef(0);
   const { learningLanguage, languageContext, isContentLocked } = useLanguage();
   const [film, setFilm] = useState<FilmData | null>(null);
+  const [filmError, setFilmError] = useState<string | null>(null);
+  const [filmRetry, setFilmRetry] = useState(0);
   // Words saved today and the goal are this video's language only.
   const dailyGoal = useDailyWordGoal(film?.language || learningLanguage || undefined);
 
@@ -686,15 +688,26 @@ const Watch = () => {
 
   // Load film
   useEffect(() => {
-    if (!id) return;
-    supabase.from("films").select("*").eq("id", id).single().then(({ data }) => {
+    if (authLoading) return;
+    let alive = true;
+    setLoading(true);
+    setFilm(null);
+    setFilmError(null);
+    if (!id) { setFilmError("This lesson link is incomplete."); setLoading(false); return; }
+    supabase.from("films").select("*").eq("id", id).maybeSingle().then(({ data, error }) => {
+      if (!alive) return;
       if (data) {
         setFilm(data);
         track("video_started", { film_id: String(id), language: String((data as any).language || "") });
+      } else {
+        setFilmError(error ? "We couldn't load this lesson. Please retry." : user ? "This lesson isn't available to this account. Check that you joined the class with the invited account." : "Sign in with your invited account to open a class lesson.");
       }
       setLoading(false);
+    }).catch(() => {
+      if (alive) { setFilmError("We couldn't reach your lesson. Check your connection and retry."); setLoading(false); }
     });
-  }, [id]);
+    return () => { alive = false; };
+  }, [id, authLoading, user?.id, filmRetry]);
 
   // Load native language from profile
   useEffect(() => {
@@ -1423,7 +1436,7 @@ const Watch = () => {
     try { playerRef.current?.playVideo?.(); } catch { /* noop */ }
   }, []);
 
-  if (loading) {
+  if (loading || authLoading) {
     return <PageLoading />;
   }
 
@@ -1431,8 +1444,12 @@ const Watch = () => {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <p className="text-muted-foreground mb-4">Film not found</p>
-          <Button variant="ghost" onClick={() => navigate("/discover")}>Go Home</Button>
+          <p className="text-muted-foreground mb-4 max-w-md px-4">{filmError || "This lesson is unavailable."}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => setFilmRetry((n) => n + 1)}>Retry</Button>
+            {!user && <Button onClick={() => navigate(`/auth?next=${encodeURIComponent(`/watch/${id || ""}`)}`)}>Sign in</Button>}
+            <Button variant="outline" onClick={() => navigate("/classes")}>My classes</Button>
+          </div>
         </div>
       </div>
     );

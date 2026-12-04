@@ -12,7 +12,11 @@ import { useTeacher } from "@/lib/classroom/teacherData";
 import { lessonTemplateUrl } from "@/lib/classroom/calendar";
 import { useAuth } from "@/hooks/useAuth";
 import { LANGUAGES, getLanguageLabel, subtitlesLookLikeWrongLanguage } from "@/lib/languages";
-import { ensureSubtitleTracks } from "@/lib/subtitleSync";
+import { ensureSubtitleTracks, loadStoredSubtitleTracks, persistSubtitleTrack } from "@/lib/subtitleSync";
+import { lessonCaptionsReady } from "@/lib/classroom/lessonReadiness";
+import { parseSrt } from "@/lib/srtParser";
+import { AlternatingLoader } from "@/components/FilmLoader";
+import { Button } from "@/components/ui/button";
 import { Icon, PageHeader, cardCls, inputCls, outlineBtn, primaryBtn } from "./ui";
 
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -20,18 +24,30 @@ const YT_RE = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|yo
 
 type Found = { id: string; title: string } | { error: string };
 
-async function findFilm(link: string, language: string, userId: string): Promise<Found> {
+async function findFilm(link: string, language: string, userId: string, status: (s: string) => void, srtFile: File | null): Promise<Found> {
   const yt = link.match(YT_RE)?.[1];
-  if (yt) return findOrAddYouTube(yt, language, userId);
+  if (yt) return findOrAddYouTube(yt, language, userId, status, srtFile);
   const uuid = link.match(UUID_RE)?.[0];
   if (uuid) {
-    const { data } = await supabase.from("films").select("id, title").eq("id", uuid).maybeSingle();
-    return data ?? { error: "That LinguaScript video wasn't found." };
+    const { data, error } = await supabase.from("films").select("id, title, language").eq("id", uuid).maybeSingle();
+    if (error || !data) return { error: "That LinguaScript video wasn't found or isn't available to your account." };
+    status("Checking saved subtitles…");
+    const lang = data.language || language;
+    if (srtFile) await saveSrt(data.id, lang, srtFile, status);
+    const { primary } = await loadStoredSubtitleTracks(data.id, lang, lang);
+    return lessonCaptionsReady(primary, lang) ? data : { error: "This video needs saved subtitles before it can be set. Add an SRT file and retry." };
   }
   return { error: "Paste a YouTube link or a LinguaScript video link (linguascript.co.uk/watch/…)." };
 }
 
-async function findOrAddYouTube(ytId: string, language: string, userId: string): Promise<Found> {
+async function saveSrt(filmId: string, language: string, file: File, status: (s: string) => void) {
+  const rows = parseSrt(await file.text()).map((row) => ({ start: row.startTime, end: row.endTime, text: row.text }));
+  if (!lessonCaptionsReady(rows, language)) throw new Error("The SRT file needs valid subtitles in the video's language.");
+  status("Saving subtitles…");
+  await persistSubtitleTrack(filmId, language, rows);
+}
+
+async function findOrAddYouTube(ytId: string, language: string, userId: string, status: (s: string) => void, srtFile: File | null): Promise<Found> {
   const url = `https://www.youtube.com/watch?v=${ytId}`;
   // Reuse a library film, or one this teacher already added in this language.
   const { data: rows, error: findError } = await supabase.from("films").select("id, title, is_public")
@@ -53,15 +69,20 @@ async function findOrAddYouTube(ytId: string, language: string, userId: string):
     film = data;
   }
 
-  if (!film.is_public) {
+  {
     const noSubs = `Couldn't get ${getLanguageLabel(language)} subtitles for that video. Check the video language and that it has captions. (Loading a brand new video also needs Pro and has a daily limit.)`;
     try {
+      status("Loading subtitles…");
+      if (srtFile) await saveSrt(film.id, language, srtFile, status);
       // Same language twice = only save the original track; each student's
       // translation is made when they watch.
       const { primary } = await ensureSubtitleTracks({
         filmId: film.id, videoId: ytId, primaryLanguage: language, secondaryLanguage: language,
       });
-      if (!primary.length || subtitlesLookLikeWrongLanguage(primary, language)) return { error: noSubs };
+      if (!lessonCaptionsReady(primary, language)) return { error: noSubs };
+      status("Checking saved subtitles…");
+      const stored = await loadStoredSubtitleTracks(film.id, language, language);
+      if (!lessonCaptionsReady(stored.primary, language)) return { error: "Subtitles weren't saved. Add an SRT file and retry." };
     } catch {
       return { error: noSubs };
     }
@@ -82,14 +103,20 @@ export default function TeacherNewClip() {
   const [due, setDue] = useState("");
   const [time, setTime] = useState("18:00");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("Checking video…");
+  const [srtFile, setSrtFile] = useState<File | null>(null);
   const [done, setDone] = useState<{ title: string; filmId: string; group: string; dueAt: Date | null } | null>(null);
 
   const save = async () => {
     if (!groupId || !user) return;
     setBusy(true);
-    const film = await findFilm(link.trim(), language, user.id);
+    setStatus("Checking video…");
+    let film: Found;
+    try { film = await findFilm(link.trim(), language, user.id, setStatus, srtFile); }
+    catch (e) { setBusy(false); toast({ title: "Couldn't prepare the lesson", description: e instanceof Error ? e.message : "Please retry.", variant: "destructive" }); return; }
     if ("error" in film) { setBusy(false); toast({ title: "Couldn't use that video", description: film.error, variant: "destructive" }); return; }
     const dueAt = due ? new Date(`${due}T${time || "23:59"}:00`) : null;
+    setStatus("Setting lesson…");
     const { error } = await supabase.rpc("create_class_assignment", {
       _school_id: groupId, _film_id: film.id, _note: note.trim() || null, _due_at: dueAt ? dueAt.toISOString() : null,
     });
@@ -110,6 +137,7 @@ export default function TeacherNewClip() {
           They're told you can see their progress on this video only.
         </p>
         <div className="flex flex-wrap gap-2.5">
+          <Link to="/classes" className={outlineBtn}>Open My classes</Link>
           <a className={primaryBtn} target="_blank" rel="noreferrer"
             href={lessonTemplateUrl({ clipTitle: done.title, group: done.group, filmId: done.filmId })}>
             <Icon.calendar />Add to a lesson in Google Calendar
@@ -149,6 +177,11 @@ export default function TeacherNewClip() {
           Note for students (optional)
           <input className={inputCls} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Watch twice and save 5 words" />
         </label>
+        <label className="flex flex-col gap-2 text-sm">
+          Subtitles file (optional, if automatic captions aren't available)
+          <input type="file" accept=".srt,.vtt" disabled={busy} onChange={(e) => setSrtFile(e.target.files?.[0] ?? null)} />
+        </label>
+        {busy && <div className="space-y-2" role="status"><div className="relative aspect-video overflow-hidden rounded-lg"><AlternatingLoader status={status} /></div><p className="text-sm text-muted-foreground">{status}</p></div>}
         <div className="flex flex-wrap gap-4">
           <label className="flex flex-[1_1_200px] flex-col gap-1.5 text-[13px] font-medium text-[#8E8E98]">
             Due date (optional)
@@ -160,7 +193,7 @@ export default function TeacherNewClip() {
           </label>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <button type="submit" className={primaryBtn} disabled={busy || !link.trim() || !groupId}><Icon.plus />{busy ? "Adding video…" : "Set clip"}</button>
+          <Button type="submit" disabled={busy || !link.trim() || !groupId}><Icon.plus />{busy ? status : "Set clip"}</Button>
           <button type="button" className={outlineBtn} onClick={() => navigate(-1)}>Cancel</button>
         </div>
       </form>
