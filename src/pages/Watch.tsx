@@ -694,7 +694,7 @@ const Watch = () => {
     setFilm(null);
     setFilmError(null);
     if (!id) { setFilmError("This lesson link is incomplete."); setLoading(false); return; }
-    supabase.from("films").select("*").eq("id", id).maybeSingle().then(({ data, error }) => {
+    Promise.resolve(supabase.from("films").select("*").eq("id", id).maybeSingle()).then(({ data, error }) => {
       if (!alive) return;
       if (data) {
         setFilm(data);
