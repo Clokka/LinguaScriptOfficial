@@ -26,6 +26,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { googleTranslateMany } from "../_shared/dictionary.ts";
 import { subtitlesLookLikeWrongLanguage } from "../_shared/scriptCheck.ts";
+import { STREMIO_LANGUAGES as NAMES, STREMIO_ISO3 as ISO3, parseStremioConfig as parseConfig, parseStremioSubs as parseSubs, renderDualSubs, translateStremioCues, alignStremioCues, type StremioCue as Sub } from "../_shared/stremio.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -36,42 +37,21 @@ const SOURCE_ADDON = "https://opensubtitles-v3.strem.io";
 const SITE = "https://linguascript.co.uk";
 const BUCKET = "stremio-subs";
 
-const NAMES: Record<string, string> = {
-  en: "English", es: "Spanish", fr: "French", de: "German", it: "Italian", pt: "Portuguese", ja: "Japanese",
-  ko: "Korean", zh: "Chinese", ru: "Russian", ar: "Arabic", nl: "Dutch", pl: "Polish", sv: "Swedish",
-  tr: "Turkish", hi: "Hindi", th: "Thai",
-};
-// Stremio labels subtitle languages with ISO 639-2 codes.
-const ISO3: Record<string, string[]> = {
-  en: ["eng"], es: ["spa", "spn", "ea"], fr: ["fre", "fra"], de: ["ger", "deu"], it: ["ita"], pt: ["por", "pob", "pt-br"],
-  ja: ["jpn"], ko: ["kor"], zh: ["chi", "zho", "zht", "zhe"], ru: ["rus"], ar: ["ara"], nl: ["dut", "nld"],
-  pl: ["pol"], sv: ["swe"], tr: ["tur"], hi: ["hin"], th: ["tha"],
-};
-
-interface Sub { start: number; end: number; text: string }
-
 const json = (body: unknown, maxAge = 3600) =>
   new Response(JSON.stringify(body), {
     headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` },
   });
 
-/** "fr-en" → { learn: "fr", native: "en" }, or null when it isn't two known languages. */
-function parseConfig(cfg: string) {
-  const m = /^([a-z]{2})-([a-z]{2})$/.exec(cfg || "");
-  if (!m || !NAMES[m[1]] || !NAMES[m[2]] || m[1] === m[2]) return null;
-  return { learn: m[1], native: m[2] };
-}
-
 function manifest(cfg: string, learn: string, native: string) {
   return {
     id: `uk.co.linguascript.stremio.${cfg}`,
-    version: "1.1.0",
+    version: "1.2.0",
     name: `LinguaScript ${learn.toUpperCase()}+${native.toUpperCase()}`,
     description: `${NAMES[learn]} subtitles with ${NAMES[native]} underneath, for learning ${NAMES[learn]} with films, series and anime. From LinguaScript.`,
     logo: `${SITE}/logo.svg`,
     resources: ["subtitles"],
     types: ["movie", "series"],
-    idPrefixes: ["tt", "kitsu"],
+    idPrefixes: ["tt"],
     catalogs: [],
     behaviorHints: { configurable: true },
   };
@@ -90,7 +70,7 @@ function allowedSource(url: string) {
 }
 
 async function findSources(type: string, id: string, extra: string, learn: string): Promise<string[]> {
-  const path = `${SOURCE_ADDON}/subtitles/${type}/${id}${extra ? `/${extra}` : ""}.json`;
+  const path = `${SOURCE_ADDON}/subtitles/${type}/${encodeURIComponent(id)}${extra ? `/${extra}` : ""}.json`;
   const res = await fetch(path, { signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error(`OpenSubtitles v3 ${res.status}`);
   const data = await res.json();
@@ -101,42 +81,22 @@ async function findSources(type: string, id: string, extra: string, learn: strin
     .slice(0, 3);
 }
 
-// ── Subtitles in and out ─────────────────────────────────────────────────────
-function toSeconds(raw: string) {
-  const m = /(?:(\d+):)?(\d{1,2}):(\d{1,2})[,.](\d{1,3})/.exec(raw);
-  if (!m) return NaN;
-  return (Number(m[1] || 0) * 3600) + Number(m[2]) * 60 + Number(m[3]) + Number(`0.${m[4]}`);
-}
-
-/** SRT or WebVTT → lines (same shape as fetch-captions / caption_cache). */
-function parseSubs(text: string): Sub[] {
-  return text.replace(/^﻿/, "").replace(/\r/g, "").split(/\n{2,}/).flatMap((block) => {
-    const lines = block.split("\n");
-    const i = lines.findIndex((l) => l.includes("-->"));
-    if (i < 0) return [];
-    const [a, b] = lines[i].split("-->");
-    const start = toSeconds(a), end = toSeconds(b);
-    const body = lines.slice(i + 1).join(" ").replace(/<[^>]+>/g, "").replace(/\{[^}]*\}/g, "").replace(/\s+/g, " ").trim();
-    return !isNaN(start) && !isNaN(end) && body ? [{ start, end, text: body }] : [];
-  });
-}
-
-function srtTime(sec: number) {
-  const ms = Math.max(0, Math.round(sec * 1000));
-  const p = (n: number, w = 2) => String(n).padStart(w, "0");
-  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
-}
-const escapeSrt = (s: string) => s.replace(/</g, "‹").replace(/>/g, "›");
-
-/** Learning-language line on top, the learner's own language smaller and grey underneath. */
-async function makeDual(subs: Sub[], learn: string, native: string): Promise<string> {
-  let translated: string[] = [];
-  try { translated = await googleTranslateMany(subs.map((s) => s.text), learn, native); } catch (e) { console.error("translate failed", e); }
-  return subs.map((s, i) => {
-    const tr = translated[i]?.trim();
-    const second = tr && tr.toLowerCase() !== s.text.toLowerCase() ? `\n<font color="#B8B8C0"><i>${escapeSrt(tr)}</i></font>` : "";
-    return `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${escapeSrt(s.text)}${second}`;
-  }).join("\n\n") + "\n";
+// A dual track must never silently become a cached original-only track.
+async function makeDual(db: SupabaseClient | null, subs: Sub[], nativeSources: string[], learn: string, native: string): Promise<string> {
+  let translations = new Array<string>(subs.length).fill("");
+  for (const url of nativeSources) {
+    try {
+      const aligned = alignStremioCues(subs, await sourceSubs(db, url, native));
+      // A mostly aligned release avoids translating an entire film on demand.
+      if (aligned.filter(Boolean).length / subs.length >= 0.9) { translations = aligned; break; }
+    } catch { /* Try the next release, then translation. */ }
+  }
+  const missing = subs.map((cue, index) => ({ cue, index })).filter(row => !translations[row.index]);
+  if (missing.length) {
+    const filled = await translateStremioCues(missing.map(row => row.cue), texts => googleTranslateMany(texts, learn, native));
+    missing.forEach((row, i) => { translations[row.index] = filled[i]; });
+  }
+  return renderDualSubs(subs, translations);
 }
 
 // ── Shared caches ────────────────────────────────────────────────────────────
@@ -158,7 +118,7 @@ async function sourceSubs(db: SupabaseClient | null, url: string, learn: string)
     const { data } = await db.from("caption_cache").select("subtitles").eq("video_id", videoId).eq("language", learn).maybeSingle();
     if (Array.isArray(data?.subtitles) && data.subtitles.length) return data.subtitles as Sub[];
   }
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: "error" });
   if (!res.ok) throw new Error(`Subtitle file ${res.status}`);
   const subs = parseSubs(await res.text());
   if (!subs.length) throw new Error("Empty subtitle file");
@@ -193,10 +153,11 @@ Deno.serve(async (req) => {
   const [cfg, ...rest] = path.split("/");
 
   if (!cfg || cfg === "configure" || rest[0] === "configure") {
-    return Response.redirect(`${SITE}/stremio`, 302);
+    const selected = parseConfig(cfg || "");
+    return new Response(null, { status: 302, headers: { ...cors, Location: `${SITE}/stremio${selected ? `?learn=${selected.learn}&native=${selected.native}` : ""}` } });
   }
   const conf = parseConfig(cfg);
-  if (!conf) return json({ error: "Use /<learn>-<native>/manifest.json, e.g. /fr-en/manifest.json" }, 60);
+  if (!conf) return new Response(JSON.stringify({ error: "Choose two different supported languages, e.g. fr-en" }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
   const { learn, native } = conf;
 
   try {
@@ -206,14 +167,19 @@ Deno.serve(async (req) => {
       const type = rest[1];
       const id = decodeURIComponent(rest[2].replace(/\.json$/, ""));
       const extra = rest[3] ? rest[3].replace(/\.json$/, "") : "";
-      if (!["movie", "series"].includes(type) || !/^(tt\d+|kitsu:\d+)(:\d+){0,2}$/.test(id)) return json({ subtitles: [] });
-      const sources = await findSources(type, id, extra, learn);
+      if (!['movie', 'series'].includes(type) || !/^tt\d+(:\d+){0,2}$/.test(id) || extra.length > 2000 || /[?#]/.test(extra)) return json({ subtitles: [] });
+      const [sources, nativeSources] = await Promise.all([
+        findSources(type, id, extra, learn),
+        findSources(type, id, extra, native).catch(() => [] as string[]),
+      ]);
+      const nativeQuery = nativeSources.map(src => `n=${b64url(src)}`).join("&");
       const base = `${url.origin}${url.pathname.slice(0, url.pathname.indexOf("/stremio-addon") + "/stremio-addon".length)}/${cfg}`;
       return json({
         subtitles: sources.map((src, i) => ({
-          id: `ls-${cfg}-${i}`,
-          url: `${base}/sub/${b64url(src)}.srt`,
-          lang: `LinguaScript ${NAMES[learn]} + ${NAMES[native]}${i ? ` (${i + 1})` : ""}`,
+          id: `ls-dual-v2-${cfg}-${i}`,
+          url: `${base}/sub/${b64url(src)}.srt${nativeQuery ? `?${nativeQuery}` : ""}`,
+          lang: ISO3[learn][0],
+          name: `LinguaScript ${NAMES[learn]} + ${NAMES[native]}${i ? ` (${i + 1})` : ""}`,
         })),
         cacheMaxAge: 6 * 3600,
       }, 6 * 3600);
@@ -223,11 +189,16 @@ Deno.serve(async (req) => {
       let src = "";
       try { src = unb64url(rest[1].replace(/\.srt$/, "")); } catch { /* bad link */ }
       if (!allowedSource(src)) return new Response("Unknown subtitle source", { status: 400, headers: cors });
+      const nativeSources: string[] = [];
+      for (const encoded of url.searchParams.getAll("n").slice(0, 3)) {
+        try { const decoded = unb64url(encoded); if (allowedSource(decoded)) nativeSources.push(decoded); } catch { /* Invalid hint ignored. */ }
+      }
       const db = serviceClient();
-      const key = `${cfg}/${await sha(src)}.srt`;
+      // New namespace discards old incomplete single-language cache entries.
+      const key = `dual-v2/${cfg}/${await sha(src)}.srt`;
       let body = await bucketGet(db, key);
       if (!body) {
-        body = await makeDual(await sourceSubs(db, src, learn), learn, native);
+        body = await makeDual(db, await sourceSubs(db, src, learn), nativeSources, learn, native);
         await bucketPut(db, key, body);
       }
       return new Response(body, {
