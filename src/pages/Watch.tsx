@@ -1431,7 +1431,9 @@ const Watch = () => {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <p className="text-muted-foreground mb-4">Film not found</p>
+          <p className="mb-1 font-semibold">We can't open this video</p>
+          <p className="text-muted-foreground mb-4 px-6 text-sm">If it's homework, tell your teacher. It may not be shared with your class yet.</p>
+          {user && <Button variant="outline" className="mr-2" onClick={() => navigate("/classes")}>My classes</Button>}
           <Button variant="ghost" onClick={() => navigate("/discover")}>Go Home</Button>
         </div>
       </div>
