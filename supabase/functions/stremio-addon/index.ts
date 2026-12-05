@@ -65,15 +65,21 @@ function parseConfig(cfg: string) {
 function manifest(cfg: string, learn: string, native: string) {
   return {
     id: `uk.co.linguascript.stremio.${cfg}`,
-    version: "1.1.0",
-    name: `LinguaScript ${learn.toUpperCase()}+${native.toUpperCase()}`,
-    description: `${NAMES[learn]} subtitles with ${NAMES[native]} underneath, for learning ${NAMES[learn]} with films, series and anime. From LinguaScript.`,
+    version: "1.2.0",
+    name: `LinguaScript ${NAMES[learn]}+${NAMES[native]}`,
+    description: `Dual subtitles: ${NAMES[learn]} on top, ${NAMES[native]} underneath. Learn ${NAMES[learn]} by watching films and series. From LinguaScript.`,
     logo: `${SITE}/logo.svg`,
     resources: ["subtitles"],
     types: ["movie", "series"],
     idPrefixes: ["tt", "kitsu"],
     catalogs: [],
-    behaviorHints: { configurable: true },
+    behaviorHints: {
+      configurable: true,
+      configurationRequired: false,
+    },
+    // Stremio shows a "Configure" button linking here when the add-on is installed.
+    // Users can re-install with a different language pair from linguascript.co.uk/stremio.
+    configurationURL: `${SITE}/stremio`,
   };
 }
 
@@ -209,11 +215,14 @@ Deno.serve(async (req) => {
       if (!["movie", "series"].includes(type) || !/^(tt\d+|kitsu:\d+)(:\d+){0,2}$/.test(id)) return json({ subtitles: [] });
       const sources = await findSources(type, id, extra, learn);
       const base = `${url.origin}${url.pathname.slice(0, url.pathname.indexOf("/stremio-addon") + "/stremio-addon".length)}/${cfg}`;
+      // lang must be an ISO 639-2 code so Stremio files it under the right language.
+      // Stremio also shows the add-on name ("LinguaScript French+English") next to the track.
+      const iso3Learn = (ISO3[learn] || [learn])[0];
       return json({
         subtitles: sources.map((src, i) => ({
           id: `ls-${cfg}-${i}`,
           url: `${base}/sub/${b64url(src)}.srt`,
-          lang: `LinguaScript ${NAMES[learn]} + ${NAMES[native]}${i ? ` (${i + 1})` : ""}`,
+          lang: iso3Learn,
         })),
         cacheMaxAge: 6 * 3600,
       }, 6 * 3600);
