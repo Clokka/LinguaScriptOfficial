@@ -519,28 +519,9 @@ const Onboarding = () => {
                   };
                   return (
                     <>
-                      {trainingYtId ? (
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={enterDemo}
-                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") enterDemo(); }}
-                        className="mt-8 relative rounded-3xl overflow-hidden border border-white/10 aspect-video bg-neutral-900 shadow-[0_24px_60px_-30px_rgba(52,199,89,0.4)] cursor-pointer group"
-                      >
-                        <iframe
-                          title="Linguascript intro"
-                          src={`https://www.youtube-nocookie.com/embed/${trainingYtId}?autoplay=1&mute=1&playsinline=1&modestbranding=1&rel=0&controls=0&disablekb=1&loop=1&playlist=${trainingYtId}`}
-                          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                          className="w-full h-full pointer-events-none"
-                          frameBorder={0}
-                        />
-                        <div className="absolute inset-0 bg-transparent group-hover:bg-black/10 transition-colors" aria-hidden />
+                      <div className="mt-8 rounded-3xl border border-white/10 bg-white/[0.02] p-8 text-center text-sm text-white/60">
+                        A guided cursor will walk you through every feature — tap a word, watch it save, see it turn green.
                       </div>
-                      ) : (
-                        <div className="mt-8 rounded-3xl border border-white/10 bg-white/[0.02] p-8 text-center text-sm text-white/60">
-                          We don't have an intro clip in {getLanguageLabel(target)} yet — jump straight into the guided demo below.
-                        </div>
-                      )}
 
                       <div className="mt-6 flex flex-col items-center gap-3">
                         <Button

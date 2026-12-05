@@ -1444,11 +1444,13 @@ const Watch = () => {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <p className="text-muted-foreground mb-4 max-w-md px-4">{filmError || "This lesson is unavailable."}</p>
+          <p className="mb-1 font-semibold">We can't open this video</p>
+          <p className="text-muted-foreground mb-4 px-6 text-sm">If it's homework, tell your teacher. It may not be shared with your class yet.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button onClick={() => setFilmRetry((n) => n + 1)}>Retry</Button>
             {!user && <Button onClick={() => navigate(`/auth?next=${encodeURIComponent(`/watch/${id || ""}`)}`)}>Sign in</Button>}
-            <Button variant="outline" onClick={() => navigate("/classes")}>My classes</Button>
+            {user && <Button variant="outline" onClick={() => navigate("/classes")}>My classes</Button>}
+            <Button variant="ghost" onClick={() => navigate("/discover")}>Go Home</Button>
           </div>
         </div>
       </div>

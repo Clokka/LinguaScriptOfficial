@@ -22,11 +22,32 @@ import { Icon, PageHeader, cardCls, inputCls, outlineBtn, primaryBtn } from "./u
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const YT_RE = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i;
 
+const STEPS = ["Adding the video", "Getting the subtitles", "Sending it to your class"];
+
+function Progress({ step }: { step: number }) {
+  return (
+    <div role="status" aria-live="polite" className="flex flex-col gap-3 rounded-2xl border border-[#34C759]/40 p-4">
+      {STEPS.map((label, i) => (
+        <p key={label} className={`m-0 text-sm ${i <= step ? "text-white" : "text-[#8E8E98]"}`}>
+          <span aria-hidden className="mr-2 inline-block w-4">{i < step ? "✓" : i === step ? "●" : "○"}</span>{label}{i === step && "…"}
+        </p>
+      ))}
+      {/* Subtitle-shaped bars that pulse while we work. */}
+      <div aria-hidden className="flex flex-col items-center gap-1.5 rounded-xl bg-black/50 py-4">
+        {["w-3/5", "w-2/5"].map((w, i) => (
+          <span key={w} className={`h-2.5 rounded-full bg-[#34C759]/60 motion-safe:animate-pulse ${w}`} style={{ animationDelay: `${i * 300}ms` }} />
+        ))}
+      </div>
+      <p className="m-0 text-xs text-[#8E8E98]">This can take a little while. Keep this page open.</p>
+    </div>
+  );
+}
+
 type Found = { id: string; title: string } | { error: string };
 
-async function findFilm(link: string, language: string, userId: string, status: (s: string) => void, srtFile: File | null): Promise<Found> {
+async function findFilm(link: string, language: string, userId: string, status: (s: string) => void, onSubtitles: () => void, srtFile: File | null): Promise<Found> {
   const yt = link.match(YT_RE)?.[1];
-  if (yt) return findOrAddYouTube(yt, language, userId, status, srtFile);
+  if (yt) return findOrAddYouTube(yt, language, userId, status, onSubtitles, srtFile);
   const uuid = link.match(UUID_RE)?.[0];
   if (uuid) {
     const { data, error } = await supabase.from("films").select("id, title, language").eq("id", uuid).maybeSingle();
@@ -47,7 +68,7 @@ async function saveSrt(filmId: string, language: string, file: File, status: (s:
   await persistSubtitleTrack(filmId, language, rows);
 }
 
-async function findOrAddYouTube(ytId: string, language: string, userId: string, status: (s: string) => void, srtFile: File | null): Promise<Found> {
+async function findOrAddYouTube(ytId: string, language: string, userId: string, status: (s: string) => void, onSubtitles: () => void, srtFile: File | null): Promise<Found> {
   const url = `https://www.youtube.com/watch?v=${ytId}`;
   // Reuse a library film, or one this teacher already added in this language.
   const { data: rows, error: findError } = await supabase.from("films").select("id, title, is_public")
@@ -69,7 +90,8 @@ async function findOrAddYouTube(ytId: string, language: string, userId: string, 
     film = data;
   }
 
-  {
+  if (!film.is_public) {
+    onSubtitles();
     const noSubs = `Couldn't get ${getLanguageLabel(language)} subtitles for that video. Check the video language and that it has captions. (Loading a brand new video also needs Pro and has a daily limit.)`;
     try {
       status("Loading subtitles…");
@@ -105,18 +127,21 @@ export default function TeacherNewClip() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("Checking video…");
   const [srtFile, setSrtFile] = useState<File | null>(null);
+  const [step, setStep] = useState(0);
   const [done, setDone] = useState<{ title: string; filmId: string; group: string; dueAt: Date | null } | null>(null);
 
   const save = async () => {
     if (!groupId || !user) return;
     setBusy(true);
     setStatus("Checking video…");
+    setStep(0);
     let film: Found;
-    try { film = await findFilm(link.trim(), language, user.id, setStatus, srtFile); }
+    try { film = await findFilm(link.trim(), language, user.id, setStatus, () => setStep(1), srtFile); }
     catch (e) { setBusy(false); toast({ title: "Couldn't prepare the lesson", description: e instanceof Error ? e.message : "Please retry.", variant: "destructive" }); return; }
     if ("error" in film) { setBusy(false); toast({ title: "Couldn't use that video", description: film.error, variant: "destructive" }); return; }
     const dueAt = due ? new Date(`${due}T${time || "23:59"}:00`) : null;
     setStatus("Setting lesson…");
+    setStep(2);
     const { error } = await supabase.rpc("create_class_assignment", {
       _school_id: groupId, _film_id: film.id, _note: note.trim() || null, _due_at: dueAt ? dueAt.toISOString() : null,
     });
@@ -142,6 +167,7 @@ export default function TeacherNewClip() {
             href={lessonTemplateUrl({ clipTitle: done.title, group: done.group, filmId: done.filmId })}>
             <Icon.calendar />Add to a lesson in Google Calendar
           </a>
+          <Link to={`/watch/${done.filmId}`} className={outlineBtn}>Check the video</Link>
           <Link to="/teacher/clips" className={outlineBtn}>See clip lessons</Link>
           <button type="button" className={outlineBtn} onClick={() => { setDone(null); setLink(""); setNote(""); setDue(""); }}>Set another</button>
         </div>
@@ -192,6 +218,7 @@ export default function TeacherNewClip() {
             <input className={inputCls} type="time" value={time} disabled={!due} onChange={(e) => setTime(e.target.value)} />
           </label>
         </div>
+        {busy && <Progress step={step} />}
         <div className="flex flex-wrap gap-2.5">
           <Button type="submit" disabled={busy || !link.trim() || !groupId}><Icon.plus />{busy ? status : "Set clip"}</Button>
           <button type="button" className={outlineBtn} onClick={() => navigate(-1)}>Cancel</button>
