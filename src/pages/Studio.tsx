@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Camera, Download, Loader2, Plus, Share2, Sparkles, Square, Trash2, Upload, Video } from "lucide-react";
+import { Camera, Download, Link, Loader2, Plus, Share2, Sparkles, Square, Trash2, Upload, Video } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -69,6 +69,7 @@ export default function Studio() {
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState("");
   const [showLogo, setShowLogo] = useState(true);
   const [result, setResult] = useState<{ url: string; blob: Blob } | null>(null);
   // The languages you SPEAK in this video. Starts as your account's learning
@@ -115,6 +116,30 @@ export default function Studio() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const importLink = async () => {
+    setError(null);
+    let url: URL;
+    try {
+      url = new URL(link.trim());
+      if (url.protocol !== "https:") throw new Error();
+    } catch {
+      setError("Enter a complete HTTPS video-file link.");
+      return;
+    }
+    setBusy("Opening your video…");
+    try {
+      const response = await fetch(url.href, { credentials: "omit", signal: AbortSignal.timeout(120000) });
+      if (!response.ok) throw new Error("This link couldn't be downloaded. Try uploading the video file instead.");
+      const blob = await response.blob();
+      if (!blob.size || (!blob.type.startsWith("video/") && !/\.(mp4|webm|mov|m4v)$/i.test(url.pathname))) {
+        throw new Error("Use a direct MP4, WebM or MOV file link, not a YouTube or streaming page. You can also upload a video you own.");
+      }
+      openVideo(blob);
+    } catch (e) {
+      setError(e instanceof TypeError ? "This website doesn't allow video downloads here. Upload the video file instead." : (e as Error).message);
+    } finally { setBusy(null); }
   };
 
   const makeVideo = async () => {
@@ -199,6 +224,15 @@ export default function Studio() {
               />
             </label>
           </div>
+        )}
+
+        {phase === "pick" && (
+          <form className="space-y-3 border-t border-border pt-5" onSubmit={(e) => { e.preventDefault(); if (!busy) void importLink(); }}>
+            <label htmlFor="studio-video-link" className="flex items-center gap-2 font-bold"><Link className="w-5 h-5 text-primary" /> Enter a video link</label>
+            <input id="studio-video-link" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://example.com/my-video.mp4" className="w-full min-w-0 rounded-md border border-input bg-background px-3 py-3 text-sm" disabled={!!busy} />
+            <p className="text-xs text-muted-foreground">Direct video files you own or have permission to download. YouTube and streaming-page links cannot be downloaded here.</p>
+            <Button type="submit" disabled={!!busy || !link.trim()}><Link className="w-4 h-4 mr-2" /> Open video</Button>
+          </form>
         )}
 
         {phase === "camera" && (
