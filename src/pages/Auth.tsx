@@ -161,8 +161,18 @@ const Auth = () => {
         } finally { setGoogleLoading(false); }
       })();
     };
+    const failed = () => {
+      if (!pendingPhoneState.current) return;
+      pendingPhoneState.current = "";
+      setGoogleLoading(false);
+      toast({ title: "Google sign-in did not finish", description: "Please try again.", variant: "destructive" });
+    };
     window.addEventListener("ls:phone-google-return", receive);
-    return () => window.removeEventListener("ls:phone-google-return", receive);
+    window.addEventListener("ls:phone-google-failed", failed);
+    return () => {
+      window.removeEventListener("ls:phone-google-return", receive);
+      window.removeEventListener("ls:phone-google-failed", failed);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

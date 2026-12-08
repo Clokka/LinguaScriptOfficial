@@ -1,0 +1,1 @@
+- Watch-goal rules live in watchGoal.ts and reminders are acknowledged per account, language and day. Why: returning from reviews must not reapply the same watch-time threshold.

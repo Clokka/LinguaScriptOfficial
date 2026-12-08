@@ -206,18 +206,26 @@ export default function AppScreen() {
   const signInWithGoogle = useCallback(async (state: string) => {
     if (!isPhoneGoogleState(state) || googlePending.current) return;
     googlePending.current = true;
-    try {
-      const result = await WebBrowser.openAuthSessionAsync(`${APP_URL}/auth?phone=${state}`, PHONE_GOOGLE_CALLBACK);
-      if (result.type !== 'success') return;
-      const hash = readPhoneGoogleReturn(result.url, state);
-      if (!hash) throw new Error('Sign-in return did not match this attempt');
-      // Return to the existing page: keeps school invites and next-page choices,
-      // and never puts a credential into the WebView URL/history.
+    let delivered = false;
+    const deliver = (url: string) => {
+      const hash = readPhoneGoogleReturn(url, state);
+      if (!hash || delivered) return false;
+      delivered = true;
       const detail = JSON.stringify({ tokenHash: hash, state });
       webRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ls:phone-google-return',{detail:${detail}}));true;`);
+      return true;
+    };
+    // Android may deliver the deep link before the browser promise resolves.
+    const subscription = Linking.addEventListener('url', ({ url }) => { deliver(url); });
+    try {
+      const result = await WebBrowser.openAuthSessionAsync(`${APP_URL}/auth?phone=${state}`, PHONE_GOOGLE_CALLBACK);
+      if (result.type === 'success' && !deliver(result.url) && !delivered) throw new Error('Sign-in return did not match this attempt');
+      if (!delivered) {
+        webRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ls:phone-google-failed'));true;`);
+      }
     } catch {
-      webRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ls:app-link-failed',{detail:{error:'Google sign-in did not finish. Please try again.'}}));true;`);
-    } finally { googlePending.current = false; }
+      if (!delivered) webRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ls:phone-google-failed'));true;`);
+    } finally { subscription.remove(); googlePending.current = false; }
   }, [goTo]);
 
   const onShouldStartLoadWithRequest = useCallback((req: WebViewNavigation) => {

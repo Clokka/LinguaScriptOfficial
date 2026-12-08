@@ -1,0 +1,1 @@
+- Route branded Google callback links to the existing WebView screen; consume them only for the pending matching attempt. Why: replacing the screen loses its nonce and sign-in listener.

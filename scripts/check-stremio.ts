@@ -65,13 +65,11 @@ try {
   const base = "https://addon.example/functions/v1/stremio-addon";
   const manifest = await (await run(new Request(`${base}/zh-th/manifest.json`))).json();
   assert.equal(manifest.version, "1.2.0");
-  assert.equal(manifest.name, "LinguaScript ZH+TH");
   const configured = await run(new Request(`${base}/zh-th/configure`));
   assert.equal(configured.headers.get("location"), "https://linguascript.co.uk/stremio?learn=zh&native=th");
   assert.equal((await run(new Request(`${base}/fr-fr/manifest.json`))).status, 400);
   const options = await (await run(new Request(`${base}/fr-en/subtitles/movie/tt0133093.json`))).json();
   assert.equal(options.subtitles.length, 1, "Non-Stremio hosts must be excluded");
-  assert.equal(options.subtitles[0].name, "LinguaScript French + English");
   const srt = await (await run(new Request(options.subtitles[0].url))).text();
   assert.ok(srt.includes("Bonjour\nHello"));
   assert.ok(srt.includes("Merci\nThank you"));

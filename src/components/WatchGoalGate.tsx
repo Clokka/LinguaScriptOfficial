@@ -1,125 +1,97 @@
-// Daily watch-time gate: goal of N words = N minutes of watching per day.
-// Once today's watch time reaches the goal, the video pauses and learners
-// must leave the player — to review their cards or go back — like the demo.
+// One review reminder per learner, language and day; never a permanent watch lock.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Layers } from "lucide-react";
+import { ArrowLeft, Layers, Play } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { shouldShowWatchGoal } from "@/lib/watchGoal";
 
-// One watch timer per language per day: Chinese minutes don't use up Japanese.
-const key = (language: string) =>
-  `ls-watch-seconds-${new Date().toISOString().slice(0, 10)}-${(language || "").toLowerCase()}`;
-
+const day = () => new Date().toISOString().slice(0, 10);
+const key = (language: string) => `ls-watch-seconds-${day()}-${language.toLowerCase()}`;
 interface Props {
-  goal: number; // words per day == minutes per day
+  goal: number;
   playerRef: React.MutableRefObject<any>;
-  /** Words saved today; 0 means the learner watched without saving anything. */
   savedToday?: number;
-  /** The video's language; each language gets its own daily minutes. */
   language: string;
 }
-
-export function WatchGoalGate({ goal, playerRef, savedToday = 0, language }: Props) {
+export function WatchGoalGate({ goal, playerRef, language }: Props) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const secondsRef = useRef<number>(0);
-  // Load this language's seconds so far today (and again if the language changes).
+  const seconds = useRef(0);
+  const pending = useRef(0);
+  const acknowledged = useRef(false);
+  const reminderKey = `ls-watch-reminder-${user?.id ?? "guest"}-${language.toLowerCase()}-${day()}`;
+
   useEffect(() => {
-    try { secondsRef.current = Number(localStorage.getItem(key(language)) || 0); } catch { secondsRef.current = 0; }
-  }, [language]);
-  const limit = Math.max(1, goal) * 60;
-  // "Save one first" lets them keep watching until a word is saved.
-  const [grace, setGrace] = useState(false);
-  const graceRef = useRef(false);
-  graceRef.current = grace && savedToday === 0;
+    setOpen(false);
+    pending.current = 0;
+    try {
+      seconds.current = Number(localStorage.getItem(key(language)) || 0);
+      acknowledged.current = localStorage.getItem(reminderKey) === "1";
+    } catch { seconds.current = 0; acknowledged.current = false; }
+    let alive = true;
+    const refresh = async () => {
+      if (!user || !language) return;
+      const { count, error } = await supabase.from("saved_words")
+        .select("id", { count: "exact", head: true }).eq("user_id", user.id)
+        .eq("language", language).in("state", ["red", "orange"]);
+      // A failed count must not trap the learner in a review loop.
+      if (!alive || error) return;
+      pending.current = count ?? 0;
+      if (pending.current === 0) setOpen(false);
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("ls:words-saved", refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("ls:words-saved", refresh);
+    };
+  }, [language, user?.id, reminderKey]);
 
   useEffect(() => {
     const id = setInterval(() => {
       let playing = false;
-      try { playing = playerRef.current?.getPlayerState?.() === 1; } catch { /* noop */ }
+      try { playing = playerRef.current?.getPlayerState?.() === 1; } catch { /* player unavailable */ }
       if (!playing) return;
-      secondsRef.current += 1;
-      try { localStorage.setItem(key(language), String(secondsRef.current)); } catch { /* storage blocked */ }
-      if (secondsRef.current >= limit && !graceRef.current) {
-        try { playerRef.current?.pauseVideo?.(); } catch { /* noop */ }
+      seconds.current += 1;
+      try { localStorage.setItem(key(language), String(seconds.current)); } catch { /* storage unavailable */ }
+      if (shouldShowWatchGoal(seconds.current, goal, pending.current, acknowledged.current)) {
+        try { playerRef.current?.pauseVideo?.(); } catch { /* player unavailable */ }
         setOpen(true);
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [limit, playerRef, language]);
+  }, [goal, language, playerRef]);
 
-  // Keep the video paused while the gate is up.
   useEffect(() => {
     if (!open) return;
-    const id = setInterval(() => {
-      try { playerRef.current?.pauseVideo?.(); } catch { /* noop */ }
-    }, 500);
+    const id = setInterval(() => { try { playerRef.current?.pauseVideo?.(); } catch { /* player unavailable */ } }, 500);
     return () => clearInterval(id);
   }, [open, playerRef]);
 
+  const dismiss = () => {
+    acknowledged.current = true;
+    try { localStorage.setItem(reminderKey, "1"); } catch { /* in-memory acknowledgement still works */ }
+    setOpen(false);
+  };
   if (!open) return null;
-  const noWords = savedToday === 0;
-  if (noWords) {
-    return createPortal(
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/90 backdrop-blur-md p-6">
-        <div className="w-full max-w-sm rounded-2xl border border-[#FBBF24]/50 bg-card p-6 text-center">
-          <div className="flex justify-center"><BrandMark variant="pin" size={48} /></div>
-          <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-[#FBBF24]">
-            One more thing
-          </p>
-          <h2 className="mt-1 text-2xl font-bold text-foreground">Save one word first</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            You've watched your {goal} {goal === 1 ? "minute" : "minutes"} but saved no words yet. Tap a word with an orange ring to save it.
-          </p>
-          <button
-            onClick={() => {
-              setGrace(true);
-              setOpen(false);
-              try { playerRef.current?.playVideo?.(); } catch { /* noop */ }
-            }}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#FBBF24] py-3 font-semibold text-background"
-          >
-            Keep watching and save one
-          </button>
-          <button
-            onClick={() => navigate("/discover")}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-border py-3 font-semibold text-foreground"
-          >
-            Skip today
-          </button>
-        </div>
-      </div>,
-      document.body,
-    );
-  }
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/90 backdrop-blur-md p-6">
-      <div className="w-full max-w-sm rounded-2xl border border-[#34C759]/40 bg-card p-6 text-center">
+    <div role="dialog" aria-modal="true" aria-labelledby="watch-goal-title" className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/90 backdrop-blur-md p-6">
+      <div className="w-full max-w-sm rounded-lg border border-primary/40 bg-card p-6 text-center">
         <div className="flex justify-center"><BrandMark variant="pin" size={48} /></div>
-        <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-[#34C759]">
-          Daily watch goal done
-        </p>
-        <h2 className="mt-1 text-2xl font-bold text-foreground">
-          {goal} {goal === 1 ? "minute" : "minutes"} watched today
-        </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Time to lock in your words. Review your cards to turn them green.
-        </p>
-        <button
-          onClick={() => navigate("/flashcards")}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#34C759] py-3 font-semibold text-background"
-        >
-          <Layers className="h-5 w-5" /> Review cards
-        </button>
-        <button
-          onClick={() => navigate("/discover")}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-border py-3 font-semibold text-foreground"
-        >
-          <ArrowLeft className="h-5 w-5" /> Back
-        </button>
+        <p className="mt-4 text-xs font-semibold uppercase text-primary">Daily watch goal done</p>
+        <h2 id="watch-goal-title" className="mt-1 text-2xl font-bold text-foreground">{goal} {goal === 1 ? "minute" : "minutes"} watched today</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Review your new words, or keep watching.</p>
+        <Button className="mt-5 w-full gap-2" onClick={() => { dismiss(); navigate("/flashcards"); }}><Layers className="h-5 w-5" />Review cards</Button>
+        <Button variant="outline" className="mt-2 w-full gap-2" onClick={() => { dismiss(); try { playerRef.current?.playVideo?.(); } catch { /* player unavailable */ } }}><Play className="h-5 w-5" />Keep watching</Button>
+        <Button variant="ghost" className="mt-2 w-full gap-2" onClick={() => { dismiss(); navigate("/home"); }}><ArrowLeft className="h-5 w-5" />Back</Button>
       </div>
-    </div>,
-    document.body,
+    </div>, document.body,
   );
 }

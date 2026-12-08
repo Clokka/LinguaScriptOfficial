@@ -1,4 +1,7 @@
 # Current work
+- [x] Repair repeated watch-review blocking and phone Google return handling; regression tests and browser retry check passed; audit/prompt saved.
+- [ ] Verify Pro review-to-video flow and Google login on a real phone: requires a new native build and device.
+- [ ] Create requested GitHub PR: no PR tool or accessible GitHub API connection; checkout already on main and existing recent commits preserved.
 - [ ] Check Watch/TeacherNewClip conflicts and repair Stremio dual subtitles and multi-language configuration; verify and deploy to the active backend when available.
 - [x] Audit reported class playback, onboarding demo, Stremio subtitles and Chinese translation; deliver a prioritised repair plan and reusable prompt without changing the app.
 - [ ] Improve crawlable frequency lists and articles, add top-50 lists, synchronize the sitemap, and verify search discovery without Lovable publishing.
