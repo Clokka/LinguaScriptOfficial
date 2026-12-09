@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { acceptsVideoFile, parseVideoLink, requireDualCaptions, studioWordColour } from "../src/lib/studioValidation";
+
+const line = { start: 0, end: 2, text: "Bonjour", translation: "Hello" };
+assert.deepEqual(requireDualCaptions([line]), [line]);
+assert.throws(() => requireDualCaptions([{ ...line, translation: " " }]), /translations are missing/);
+assert.throws(() => requireDualCaptions([{ ...line, end: 0 }]), /timing/);
+assert.throws(() => requireDualCaptions([]), /Add subtitles/);
+assert.equal(parseVideoLink(" https://example.com/clip.mp4 ").pathname, "/clip.mp4");
+assert.throws(() => parseVideoLink("javascript:alert(1)"), /HTTPS/);
+assert.throws(() => parseVideoLink("https://user:password@example.com/clip.mp4"), /login details/);
+assert.equal(acceptsVideoFile("video/mp4", "/clip"), true);
+assert.equal(acceptsVideoFile("application/octet-stream", "/clip.mp4"), true);
+assert.equal(acceptsVideoFile("text/html", "/clip.mp4"), false);
+assert.equal(acceptsVideoFile("application/json", "/clip"), false);
+const colours = new Map([["bonjour", "red"], ["merci", "orange"], ["oui", "green"]]);
+assert.equal(studioWordColour(colours, "bonjour"), "red");
+assert.equal(studioWordColour(colours, "merci"), "orange");
+assert.equal(studioWordColour(colours, "oui"), "green");
+assert.equal(studioWordColour(colours, "unknown"), "red");
+console.log("Studio video-link and dual-caption checks passed.");

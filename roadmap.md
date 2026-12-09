@@ -1,4 +1,5 @@
 # Current work
+- [x] Finish Studio direct-video-link import and prevent incomplete dual-subtitle exports; tests and signed-in import → edit → render → download passed; downloaded WebM has audio and both subtitle lines. YouTube/streaming page downloads are not supported.
 - [x] Repair repeated watch-review blocking and phone Google return handling; regression tests and browser retry check passed; audit/prompt saved.
 - [ ] Verify Pro review-to-video flow and Google login on a real phone: requires a new native build and device.
 - [ ] Create requested GitHub PR: no PR tool or accessible GitHub API connection; checkout already on main and existing recent commits preserved.

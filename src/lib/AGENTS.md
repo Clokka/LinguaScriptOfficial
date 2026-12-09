@@ -1,1 +1,2 @@
 - Watch-goal rules live in watchGoal.ts and reminders are acknowledged per account, language and day. Why: returning from reviews must not reapply the same watch-time threshold.
+- Studio link and dual-caption validation lives in studioValidation.ts; exports reject missing translations. Why: downloaded videos must contain both subtitle lines.

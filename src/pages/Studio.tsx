@@ -8,6 +8,7 @@ import { Seo } from "@/components/Seo";
 import { track } from "@/lib/analytics";
 import { LANGUAGES, getLanguageFlag, getLanguageLabel } from "@/lib/languages";
 import { COLOUR_HEX, loadMe, loadPillarDeck, type PillarDeck } from "@/lib/pillars";
+import { acceptsVideoFile, parseVideoLink, requireDualCaptions } from "@/lib/studioValidation";
 import {
   drawCaption,
   drawCover,
@@ -122,10 +123,9 @@ export default function Studio() {
     setError(null);
     let url: URL;
     try {
-      url = new URL(link.trim());
-      if (url.protocol !== "https:") throw new Error();
-    } catch {
-      setError("Enter a complete HTTPS video-file link.");
+      url = parseVideoLink(link);
+    } catch (e) {
+      setError((e as Error).message);
       return;
     }
     setBusy("Opening your video…");
@@ -133,9 +133,21 @@ export default function Studio() {
       const response = await fetch(url.href, { credentials: "omit", signal: AbortSignal.timeout(120000) });
       if (!response.ok) throw new Error("This link couldn't be downloaded. Try uploading the video file instead.");
       const blob = await response.blob();
-      if (!blob.size || (!blob.type.startsWith("video/") && !/\.(mp4|webm|mov|m4v)$/i.test(url.pathname))) {
+      if (!blob.size || !acceptsVideoFile(blob.type, url.pathname)) {
         throw new Error("Use a direct MP4, WebM or MOV file link, not a YouTube or streaming page. You can also upload a video you own.");
       }
+      const probe = document.createElement("video");
+      const probeUrl = URL.createObjectURL(blob);
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const timer = window.setTimeout(() => reject(new Error("This video couldn't be opened. Upload a supported video file instead.")), 15000);
+          const finish = (error?: Error) => { window.clearTimeout(timer); error ? reject(error) : resolve(); };
+          probe.onloadedmetadata = () => finish(probe.videoWidth ? undefined : new Error("This file has no playable video."));
+          probe.onerror = () => finish(new Error("This video format can't be played in your browser. Try an MP4 or WebM file."));
+          probe.preload = "metadata";
+          probe.src = probeUrl;
+        });
+      } finally { probe.removeAttribute("src"); probe.load(); URL.revokeObjectURL(probeUrl); }
       openVideo(blob);
     } catch (e) {
       setError(e instanceof TypeError ? "This website doesn't allow video downloads here. Upload the video file instead." : (e as Error).message);
@@ -146,12 +158,13 @@ export default function Studio() {
     if (!videoUrl) return;
     setError(null);
     setBusy("Adding the missing translations…");
-    let ready = lines;
-    try { ready = await translateMissing(lines, lang, native); setLines(ready); } catch { /* keep going */ }
-    setBusy(null);
-    setPhase("rendering");
-    setProgress(0);
     try {
+      const translated = await translateMissing(lines, lang, native);
+      setLines(translated);
+      const ready = requireDualCaptions(translated);
+      setBusy(null);
+      setPhase("rendering");
+      setProgress(0);
       const blob = await renderCaptionedVideo(videoUrl, ready, deck, { showLogo, onProgress: setProgress });
       setResult({ blob, url: URL.createObjectURL(blob) });
       setPhase("done");
@@ -159,7 +172,7 @@ export default function Studio() {
     } catch (e) {
       setError((e as Error).message || "The video couldn't be made in this browser.");
       setPhase("edit");
-    }
+    } finally { setBusy(null); }
   };
 
   const fileName = () => `linguascript-${Date.now()}.${extensionFor(result?.blob.type || "")}`;
@@ -169,7 +182,9 @@ export default function Studio() {
     const a = document.createElement("a");
     a.href = result.url;
     a.download = fileName();
+    document.body.appendChild(a);
     a.click();
+    a.remove();
   };
 
   const share = async () => {

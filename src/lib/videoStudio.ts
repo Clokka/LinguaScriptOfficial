@@ -9,7 +9,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { browserTranslateLines } from "@/lib/browserTranslate";
 import { getLanguageLabel } from "@/lib/languages";
-import { COLOUR_HEX, colourOf, tokenize, type PillarDeck } from "@/lib/pillars";
+import { COLOUR_HEX, tokenize, type PillarDeck } from "@/lib/pillars";
+import { normalizeToken } from "@/lib/vocab";
+import { studioWordColour } from "@/lib/studioValidation";
 
 export interface CaptionLine {
   start: number;
@@ -145,7 +147,7 @@ export function drawCaption(
   if (line?.text.trim()) {
     ctx.font = `800 ${size}px ${FONT}`;
     const pieces: Piece[] = captionTokens(line.text).map((p) => {
-      const c = p.word ? colourOf(deck, p.text) : null;
+      const c = p.word ? studioWordColour(deck?.colours, normalizeToken(p.text)) : null;
       return { text: p.text, colour: c ? COLOUR_HEX[c] : "#FFFFFF", width: ctx.measureText(p.text).width };
     });
     topRows = wrap(ctx, pieces, maxWidth);
@@ -437,8 +439,12 @@ export async function translateMissing(lines: CaptionLine[], from: string, to: s
     });
     if (!error) got = todo.map((_, k) => data?.translations?.[k]?.translation || "");
   } catch { /* fall back below */ }
-  if (!got.some((t) => t.trim())) {
-    try { got = await browserTranslateLines(todo.map(({ l }) => l.text), from, to); } catch { return lines; }
+  const missing = todo.map((item, k) => ({ ...item, k })).filter(({ k }) => !got[k]?.trim());
+  if (missing.length) {
+    try {
+      const fallback = await browserTranslateLines(missing.map(({ l }) => l.text), from, to);
+      missing.forEach(({ k }, j) => { got[k] = fallback[j] || ""; });
+    } catch { /* retain successful translations; export validation catches missing lines */ }
   }
   const next = lines.slice();
   todo.forEach(({ i }, k) => { next[i] = { ...next[i], translation: got[k] || "" }; });
