@@ -110,6 +110,20 @@ const Auth = () => {
   // After any sign-in that stays on this page (password, Google button):
   // join the class from an invite, then onboarding for new learners.
   const finishSignIn = async () => {
+    // Phone Custom Tab: close the tab by redirecting to the deep link.
+    // The app catches linguascript://auth-callback and fires ls:phone-google-return.
+    // We don't have a token_hash here (OAuth redirect, not GIS credential), so we
+    // signal success by sending the session's access token as a magic-link hash.
+    if (isPhoneGoogleState(phoneState)) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        // Encode access token as token_hash so verifyOtp works on the app side.
+        // The app fires ls:phone-google-return → verifyOtp({token_hash, type:"magiclink"}).
+        // Instead, signal the app via a simpler custom scheme that the WebView intercepts.
+        window.location.assign(`linguascript://auth-callback#state=${encodeURIComponent(phoneState)}&access_token=${encodeURIComponent(data.session.access_token)}&refresh_token=${encodeURIComponent(data.session.refresh_token)}`);
+      }
+      return;
+    }
     await acceptInviteIfAny();
     // Returning learners go straight in — never back through onboarding.
     const { data: u } = await supabase.auth.getUser();
@@ -176,6 +190,37 @@ const Auth = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Phone Custom Tab flow: when ?phone=<state> is present we're running in a Chrome
+  // Custom Tab opened by the app. Popups are blocked there, so instead of showing the
+  // GIS button (which would silently do nothing), immediately redirect to Google.
+  // Google signs in and returns to this same page with ?code= → Supabase picks it up →
+  // finishSignIn redirects to linguascript://auth-callback via PHONE_GOOGLE_CALLBACK.
+  const phoneAutoRedirectDone = useRef(false);
+  useEffect(() => {
+    if (!isPhoneGoogleState(phoneState) || phoneAutoRedirectDone.current) return;
+    // Don't redirect if we just came back from Google (?code= in URL) — Supabase
+    // is exchanging it for a session; the session effect below will fire finishSignIn.
+    if (/[?&]code=/.test(window.location.search) || /access_token=/.test(window.location.hash)) return;
+    phoneAutoRedirectDone.current = true;
+    void (async () => {
+      try {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            // Supabase sends ?code= back to this same URL (?phone=state still present).
+            // The session effect picks it up, calls finishSignIn → which detects phoneState
+            // and redirects to linguascript://auth-callback to close the Custom Tab.
+            redirectTo: window.location.href,
+          },
+        });
+        if (error) throw error;
+      } catch (e) {
+        toast({ title: "Google sign-in failed", description: "Please try again.", variant: "destructive" });
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Google's own button (src/lib/googleSignIn.ts): Google shows linguascript.co.uk,
   // not the backend address. "off" opens our branded page in a real browser.
   //
@@ -192,6 +237,9 @@ const Auth = () => {
   const gisRef = useRef<HTMLDivElement>(null);
   const nonceRef = useRef("");
   useEffect(() => {
+    // In the phone Custom Tab flow (?phone=...), popups are blocked by Chrome Custom Tabs.
+    // Skip the GIS button entirely — the auto-redirect below handles it instead.
+    if (isPhoneGoogleState(phoneState)) { setGis("off"); return; }
     setGis(canUseGoogleButton() ? "loading" : "off");
   }, []);
   useEffect(() => {
