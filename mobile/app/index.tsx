@@ -208,12 +208,29 @@ export default function AppScreen() {
     googlePending.current = true;
     let delivered = false;
     const deliver = (url: string) => {
+      // Original flow: GIS button returns token_hash via phoneGoogleReturn().
       const hash = readPhoneGoogleReturn(url, state);
-      if (!hash || delivered) return false;
-      delivered = true;
-      const detail = JSON.stringify({ tokenHash: hash, state });
-      webRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ls:phone-google-return',{detail:${detail}}));true;`);
-      return true;
+      if (hash && !delivered) {
+        delivered = true;
+        const detail = JSON.stringify({ tokenHash: hash, state });
+        webRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ls:phone-google-return',{detail:${detail}}));true;`);
+        return true;
+      }
+      // OAuth redirect flow: finishSignIn encodes access+refresh tokens directly.
+      // linguascript://auth-callback#state=<state>&access_token=...&refresh_token=...
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'linguascript:' || parsed.hostname !== 'auth-callback') return false;
+        const params = new URLSearchParams(parsed.hash.slice(1));
+        const urlState = params.get('state');
+        const accessToken = params.get('access_token');
+        const refreshToken = params.get('refresh_token');
+        if (!accessToken || !refreshToken || urlState !== state || delivered) return false;
+        delivered = true;
+        const detail = JSON.stringify({ accessToken, refreshToken, state });
+        webRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ls:phone-google-session',{detail:${detail}}));true;`);
+        return true;
+      } catch { return false; }
     };
     // Android may deliver the deep link before the browser promise resolves.
     const subscription = Linking.addEventListener('url', ({ url }) => { deliver(url); });

@@ -39,5 +39,23 @@ export default defineConfig(({ mode }) => ({
       "@linguascript/core": path.resolve(__dirname, "./packages/core/src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          // three.js + loaders — only used by 3D components, never the app shell
+          if (id.includes("three/")) return "three";
+          // Supabase client — shared by most pages but separate from UI libs
+          if (id.includes("@supabase/")) return "supabase";
+          // Framer motion — UI animations, shared but split from supabase
+          if (id.includes("framer-motion")) return "framer";
+          // Radix UI primitives — large but tree-shakeable
+          if (id.includes("@radix-ui/")) return "radix";
+          // canvas-confetti — celebration only
+          if (id.includes("canvas-confetti")) return "confetti";
+        },
+      },
+    },
+  },
 }));
 
