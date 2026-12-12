@@ -29,7 +29,7 @@ const INJECT_SESSION_JS = `
   var lastSent = null;
   function check() {
     try {
-      var raw = localStorage.getItem('sb-ffephracinqeylfhqkiz-auth-token');
+      var raw = localStorage.getItem('sb-wxlvxkeqhdlknthmliql-auth-token');
       if (!raw) return;
       var parsed = JSON.parse(raw);
       var refresh = parsed && parsed.refresh_token;
