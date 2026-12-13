@@ -993,14 +993,51 @@ const VIDEO_SCRIPT_IDS = ['ls-video-hook', 'ls-video'];
 async function videoOrigins() {
   const { origins = [] } = await chrome.permissions.getAll();
   // Only single sites the learner chose — never a blanket "all sites" grant.
-  return origins.filter((o) => /^https?:\/\/[^*/]/.test(o) || /^https?:\/\/\*\.[^/]+\//.test(o))
+  // ls_video_sites remembers the choices, because the all-sites grant for
+  // "Always colour words" can swallow the single-site entries.
+  const { ls_video_sites: chosen = [] } = await chrome.storage.local.get('ls_video_sites');
+  const kept = [];
+  for (const o of chosen) if (await chrome.permissions.contains({ origins: [o] }).catch(() => false)) kept.push(o);
+  return [...new Set([...origins, ...kept])]
+    .filter((o) => /^https?:\/\/[^*/]/.test(o) || /^https?:\/\/\*\.[^/]+\//.test(o))
     .filter((o) => !BUILT_IN_ORIGINS.has(o));
+}
+
+// ─── "Always colour words" on every website ────────────────────────────────────
+// Off unless the learner turns it on in the pop-up, which asks for the optional
+// all-sites permission at that click.
+const ALL_SITES = ['http://*/*', 'https://*/*'];
+const COLOUR_ID = 'ls-colour';
+const COLOUR_FILES = ['ls-core.js', 'adapters/colour.js'];
+// Video pages with their own LinguaScript player, and our website.
+const COLOUR_SKIP = ['https://www.youtube.com/*', 'https://www.netflix.com/*', 'https://www.crunchyroll.com/*',
+  'https://static.crunchyroll.com/*', 'https://*.tv5monde.com/*', 'https://*.tv5mondeplus.com/*',
+  'https://linguascript.co.uk/*', 'https://www.linguascript.co.uk/*'];
+
+async function syncColour() {
+  const { ls_always: wanted } = await chrome.storage.local.get('ls_always');
+  const granted = await chrome.permissions.contains({ origins: ALL_SITES }).catch(() => false);
+  const registered = (await chrome.scripting.getRegisteredContentScripts({ ids: [COLOUR_ID] }).catch(() => [])).length > 0;
+  if (!(wanted && granted)) {
+    if (registered) await chrome.scripting.unregisterContentScripts({ ids: [COLOUR_ID] }).catch(() => {});
+    return;
+  }
+  if (registered) return;
+  await chrome.scripting.registerContentScripts([
+    { id: COLOUR_ID, matches: ALL_SITES, excludeMatches: COLOUR_SKIP, js: COLOUR_FILES, runAt: 'document_idle' },
+  ]);
+  // Start in the tabs already open too.
+  const skip = COLOUR_SKIP.map((p) => new RegExp('^' + p.replace(/[.]/g, '\\.').replace('*\\.', '([^/]+\\.)?').replace(/\/\*$/, '/.*') + '$'));
+  for (const tab of await chrome.tabs.query({ url: ALL_SITES })) {
+    if (!CAN_INJECT(tab.url) || skip.some((r) => r.test(tab.url))) continue;
+    chrome.scripting.executeScript({ target: { tabId: tab.id }, files: COLOUR_FILES }).catch(() => {});
+  }
 }
 
 // Install, startup and permission events can fire together: run one at a time.
 let syncChain = Promise.resolve();
 function syncVideoSites() {
-  syncChain = syncChain.catch(() => {}).then(doSyncVideoSites);
+  syncChain = syncChain.catch(() => {}).then(doSyncVideoSites).then(syncColour);
   return syncChain;
 }
 
@@ -1031,3 +1068,6 @@ chrome.runtime.onInstalled.addListener(() => { syncVideoSites().catch(() => {});
 chrome.runtime.onStartup?.addListener(() => { syncVideoSites().catch(() => {}); });
 chrome.permissions.onAdded.addListener(() => { syncVideoSites().catch(() => {}); });
 chrome.permissions.onRemoved.addListener(() => { syncVideoSites().catch(() => {}); });
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.ls_always) syncVideoSites().catch(() => {});
+});

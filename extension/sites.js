@@ -68,6 +68,18 @@
       controlSelectors: ['.atvwebplayersdk-bottompanel-container', '.atvwebplayersdk-controls-overlay'],
     },
     {
+      id: 'bbciplayer', name: 'BBC iPlayer',
+      origins: ['https://www.bbc.co.uk/*'],
+      subtitleSelectors: ['[class*="subtitle" i]:not(#ls-overlay *)'],
+      controlSelectors: ['[class*="controls" i]'],
+    },
+    {
+      id: 'channel4', name: 'Channel 4',
+      origins: ['https://www.channel4.com/*'],
+      subtitleSelectors: ['.vjs-text-track-display', '[class*="subtitle" i]:not(#ls-overlay *)'],
+      controlSelectors: ['.vjs-control-bar', '[class*="controls" i]'],
+    },
+    {
       id: 'disneyplus', name: 'Disney+',
       origins: ['https://www.disneyplus.com/*'],
       subtitleSelectors: ['.dss-subtitle-renderer-cue-window', '.dss-subtitle-renderer-line', '[class*="hive-subtitle" i]'],

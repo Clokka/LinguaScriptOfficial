@@ -17,7 +17,7 @@ const PrivacyExtension = () => (
     </header>
     <main className="max-w-3xl mx-auto px-6 py-10">
       <h1 className="text-3xl font-bold mb-2">Chrome Extension Privacy Policy</h1>
-      <p className="text-sm text-muted-foreground mb-8">Last updated: 21 October 2026</p>
+      <p className="text-sm text-muted-foreground mb-8">Last updated: 13 December 2026</p>
 
       <Section title="What the extension does">
         The LinguaScript Chrome extension shows dual-language subtitles on YouTube videos and Netflix shows, lets
@@ -30,8 +30,11 @@ const PrivacyExtension = () => (
           <li><b>youtube.com</b> — to show the subtitle overlay on YouTube and read the
             subtitles of the video you are watching.</li>
           <li><b>netflix.com</b> — to show the subtitle overlay on Netflix and read the
-            subtitle text on screen while you watch. The extension does nothing on other
-            websites.</li>
+            subtitle text on screen while you watch.</li>
+          <li><b>Other websites (optional)</b> — only if you turn on a video site or
+            "Always colour words". The page's text is checked on your device to colour your
+            saved words; it is not stored or sent to us unless you save a word, and then the
+            word and the sentence around it are saved. Turn it off at any time.</li>
           <li><b>translate.googleapis.com</b> — to translate a word or subtitle line into your
             language.</li>
           <li><b>Our backend (supabase.co)</b> — to sign you in, read your learning language,

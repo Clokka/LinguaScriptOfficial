@@ -88,7 +88,11 @@ async function loadSite() {
   const known = self.LSSites?.siteFor(tab.url);
   const name = known?.name || host;
   siteOrigins = known ? known.origins : [self.LSSites.originPattern(tab.url)].filter(Boolean);
-  const granted = known?.builtIn || (siteOrigins.length && await chrome.permissions.contains({ origins: siteOrigins }).catch(() => false));
+  const chosen = await chosenSites();
+  const listed = (await chrome.permissions.getAll().catch(() => ({ origins: [] }))).origins || [];
+  const granted = known?.builtIn || (siteOrigins.length
+    && siteOrigins.every((o) => chosen.includes(o) || listed.includes(o))
+    && await chrome.permissions.contains({ origins: siteOrigins }).catch(() => false));
   if (granted) {
     siteCard({
       title: `✅ On for ${name}`,
@@ -109,16 +113,49 @@ async function loadSite() {
 $('site-on').addEventListener('click', () => {
   if (!siteOrigins?.length) return;
   // permissions.request must be the first thing the click does.
-  chrome.permissions.request({ origins: siteOrigins }, async (ok) => {
+  const origins = siteOrigins;
+  chrome.permissions.request({ origins }, async (ok) => {
     if (!ok) return;
+    await chrome.storage.local.set({ ls_video_sites: [...new Set([...await chosenSites(), ...origins])] });
     await send({ type: 'ENABLE_VIDEO_TAB', tabId: siteTabId });
     loadSite();
   });
 });
-$('site-off').addEventListener('click', () => {
+$('site-off').addEventListener('click', async () => {
   if (!siteOrigins?.length) return;
-  chrome.permissions.remove({ origins: siteOrigins }, () => { send({ type: 'SYNC_VIDEO_SITES' }); loadSite(); });
+  await chrome.storage.local.set({ ls_video_sites: (await chosenSites()).filter((o) => !siteOrigins.includes(o)) });
+  // With "Always colour words" on, one site's permission can't be handed back.
+  chrome.permissions.remove({ origins: siteOrigins }, () => { void chrome.runtime.lastError; send({ type: 'SYNC_VIDEO_SITES' }); loadSite(); });
 });
+
+const chosenSites = async () => (await chrome.storage.local.get('ls_video_sites')).ls_video_sites || [];
+
+// "Always colour words": deck colours on every website. The all-sites
+// permission is asked for here, at the click, and handed back when switched off.
+const ALL_SITES = ['http://*/*', 'https://*/*'];
+async function showAlways() {
+  const { ls_always: wanted } = await chrome.storage.local.get('ls_always');
+  const on = !!wanted && await chrome.permissions.contains({ origins: ALL_SITES }).catch(() => false);
+  $('always-switch').setAttribute('aria-checked', String(on));
+  $('always-text').textContent = on
+    ? 'On. Your saved words are red, orange, green or gold on websites. Click one to see it, or highlight a new word to add it.'
+    : 'Off. Turn it on to colour your saved words on every website. Chrome will ask your permission.';
+}
+$('always-switch').addEventListener('click', () => {
+  const on = $('always-switch').getAttribute('aria-checked') !== 'true';
+  if (!on) {
+    chrome.storage.local.set({ ls_always: false });
+    chrome.permissions.remove({ origins: ALL_SITES }, () => { void chrome.runtime.lastError; showAlways(); });
+    return;
+  }
+  // Saved first: Chrome's permission box can close this pop-up.
+  chrome.storage.local.set({ ls_always: true });
+  chrome.permissions.request({ origins: ALL_SITES }, (ok) => {
+    if (!ok) chrome.storage.local.set({ ls_always: false });
+    showAlways();
+  });
+});
+showAlways();
 
 // Translation line: Blurred (hover to read it, the default), Always or Off.
 async function loadSecondary() {
