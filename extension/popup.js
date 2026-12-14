@@ -138,7 +138,7 @@ async function showAlways() {
   const on = !!wanted && await chrome.permissions.contains({ origins: ALL_SITES }).catch(() => false);
   $('always-switch').setAttribute('aria-checked', String(on));
   $('always-text').textContent = on
-    ? 'On. Your saved words are red, orange, green or gold on websites. Click one to see it, or highlight a new word to add it.'
+    ? 'On. Your saved words are red, orange, green or gold on websites. Click one to see it, or highlight a new word to add it. Alt+K turns this off and on.'
     : 'Off. Turn it on to colour your saved words on every website. Chrome will ask your permission.';
 }
 $('always-switch').addEventListener('click', () => {

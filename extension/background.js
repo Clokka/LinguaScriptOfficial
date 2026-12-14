@@ -960,7 +960,19 @@ async function toggleReader(tabId) {
 }
 
 // Reading on any site is switched on with Alt+L only for now (no menus, no pop-up button).
+// Alt+K: "Always colour words" on/off from any page. The first time, Chrome's
+// permission is needed, so the pop-up opens for the learner to flip the switch.
+async function toggleAlways() {
+  const { ls_always: wanted } = await chrome.storage.local.get('ls_always');
+  const granted = await chrome.permissions.contains({ origins: ALL_SITES }).catch(() => false);
+  if (!granted) { await chrome.action.openPopup?.().catch(() => {}); return; }
+  await chrome.storage.local.set({ ls_always: !wanted });
+  chrome.action.setBadgeText({ text: wanted ? 'OFF' : 'ON' });
+  setTimeout(() => chrome.action.setBadgeText({ text: '' }), 2000);
+}
+
 chrome.commands?.onCommand.addListener((command, tab) => {
+  if (command === 'toggle-always') toggleAlways().catch(() => {});
   if (command === 'toggle-reader' && tab?.id) toggleReader(tab.id).catch(() => {});
 });
 
