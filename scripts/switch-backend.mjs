@@ -37,6 +37,10 @@ const newUrl = `https://${ref}.supabase.co`;
 
 const edits = [
   {
+    file: "backend.config.json",
+    replace: () => JSON.stringify({ projectId: ref, url: newUrl, publishableKey: key }, null, 2) + "\n",
+  },
+  {
     file: ".env",
     replace: (t) => t
       .replaceAll(`https://${OLD_REF}.supabase.co`, newUrl)

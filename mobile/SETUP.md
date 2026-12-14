@@ -33,7 +33,7 @@ Open `mobile/.env` in any editor and check it looks like this — the anon key
 should already be filled in from the commit:
 
 ```
-EXPO_PUBLIC_SUPABASE_URL=https://ffephracinqeylfhqkiz.supabase.co
+EXPO_PUBLIC_SUPABASE_URL=https://wxlvxkeqhdlknthmliql.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOi…(long key)…
 EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=            # leave empty for now
 ```

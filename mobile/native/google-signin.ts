@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 WebBrowser.maybeCompleteAuthSession();
 
 const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://ffephracinqeylfhqkiz.supabase.co';
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://wxlvxkeqhdlknthmliql.supabase.co';
 
 export function configureGoogleSignIn(): void {
   if (!WEB_CLIENT_ID) {

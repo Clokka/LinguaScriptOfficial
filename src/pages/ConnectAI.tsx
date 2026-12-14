@@ -10,7 +10,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { AIConnectionCards } from "@/components/premium/BrandExperience";
 
 /** The LinguaScript MCP server (src/lib/mcp → supabase/functions/mcp). See docs/MCP.md. */
-export const MCP_URL = "https://ffephracinqeylfhqkiz.supabase.co/functions/v1/mcp";
+export const MCP_URL = "https://wxlvxkeqhdlknthmliql.supabase.co/functions/v1/mcp";
 
 // Neither app has a link that adds a connector for you, so the fastest path is:
 // one tap copies the link AND opens the right settings screen; the learner pastes.

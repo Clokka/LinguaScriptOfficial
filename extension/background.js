@@ -45,7 +45,7 @@ async function signIn(email, password) {
     body: JSON.stringify({ email, password }),
   });
   const data = await readAuthJson(res);
-  if (!res.ok) throw new Error(data.error_description || data.message || 'Sign-in failed');
+  if (!res.ok) throw new Error(data.error_description || data.message || data.msg || 'Sign-in failed');
   return data; // { access_token, refresh_token, user }
 }
 

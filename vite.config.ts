@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import backend from "./backend.config.json";
 import { componentTagger } from "lovable-tagger";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
 
@@ -16,17 +17,24 @@ function wordPages(mode: string): Plugin {
       const { renderWordPages } = await import("./scripts/word-pages.mjs");
       const { writeSitemap } = await import("./scripts/generate-sitemap");
       const paths = renderWordPages(path.resolve(__dirname, "dist"), __dirname, {
-        supabaseUrl: env.VITE_SUPABASE_URL, supabaseKey: env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        supabaseUrl: backend.url, supabaseKey: backend.publishableKey,
       });
       console.log(`word pages: ${paths.length} written`);
       // Cloudflare invokes vite directly, bypassing package.json's prebuild hook.
-      await writeSitemap(path.resolve(__dirname, "dist/sitemap.xml"), env);
+      await writeSitemap(path.resolve(__dirname, "dist/sitemap.xml"), { ...env, VITE_SUPABASE_URL: backend.url, VITE_SUPABASE_PUBLISHABLE_KEY: backend.publishableKey });
     },
   };
 }
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  // The database is fixed here, not in .env: Lovable rewrites .env with its old
+  // project, which broke sign-in (website and extension on different databases).
+  define: {
+    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(backend.url),
+    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(backend.publishableKey),
+    "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(backend.projectId),
+  },
   server: {
     host: "0.0.0.0",
     port: 8080,
