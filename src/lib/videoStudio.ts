@@ -386,6 +386,47 @@ function wavBase64(samples: Float32Array): string {
   return btoa(bin);
 }
 
+/** Reads WHY a Supabase function call failed (supabase-js only says "non-2xx"). */
+async function whyFailed(error: unknown): Promise<{ status: number; detail: string }> {
+  const res = (error as { context?: Response } | null)?.context;
+  if (res && typeof res.clone === "function") {
+    let detail = "";
+    try {
+      const body = await res.clone().json();
+      detail = String(body?.error || body?.message || "");
+    } catch {
+      /* no JSON body */
+    }
+    return { status: res.status, detail };
+  }
+  return { status: 0, detail: (error as Error | null)?.message || "" }; // 0 = couldn't reach the server
+}
+
+/** A plain-English reason, with the technical bit in brackets so it can be screenshotted. */
+function friendlySubtitleError(status: number, detail: string): string {
+  const tech = ` (${status || "no connection"}${detail ? `: ${detail.slice(0, 160)}` : ""})`;
+  if (status === 0) return "I couldn't reach LinguaScript. Check your internet and try again." + tech;
+  if (status === 404) return "The subtitle service isn't switched on yet (the transcribe-audio function isn't published)." + tech;
+  if (status === 401 || status === 403) return "Please sign in again, then try once more." + tech;
+  if (status === 413) return "That clip was too long to send. Try a shorter video." + tech;
+  if (status === 429) return "The subtitle helper is busy — try again in a minute." + tech;
+  if (/no ai key/i.test(detail)) return "The AI key is missing on the server, so subtitles can't be made yet." + tech;
+  return "The subtitle helper had a problem." + tech;
+}
+
+/** Calls transcribe-audio, trying again (2 s, then 5 s later) when it's only busy. */
+async function transcribeClip(body: Record<string, unknown>) {
+  const waits = [2000, 5000];
+  for (let attempt = 0; ; attempt++) {
+    const { data, error } = await supabase.functions.invoke("transcribe-audio", { body });
+    if (!error) return data;
+    const { status, detail } = await whyFailed(error);
+    const worthRetrying = [0, 429, 502, 503, 504].includes(status);
+    if (!worthRetrying || attempt >= waits.length) throw new Error(friendlySubtitleError(status, detail));
+    await new Promise((r) => setTimeout(r, waits[attempt]));
+  }
+}
+
 /** Speech in the video → timed subtitle lines with translations. */
 export async function transcribeVideo(
   file: Blob,
@@ -401,15 +442,12 @@ export async function transcribeVideo(
   for (let i = 0; i < chunks.length; i++) {
     onProgress?.(i / chunks.length);
     const { offset, samples } = chunks[i];
-    const { data, error } = await supabase.functions.invoke("transcribe-audio", {
-      body: {
-        audio: wavBase64(samples),
-        language: labels[0],
-        languages: labels,
-        nativeLanguage: getLanguageLabel(nativeLanguage),
-      },
+    const data = await transcribeClip({
+      audio: wavBase64(samples),
+      language: labels[0],
+      languages: labels,
+      nativeLanguage: getLanguageLabel(nativeLanguage),
     });
-    if (error) throw new Error("The subtitle helper is busy — try again in a minute.");
     const clipEnd = samples.length / RATE;
     for (const l of (data?.lines || []) as CaptionLine[]) {
       all.push({
