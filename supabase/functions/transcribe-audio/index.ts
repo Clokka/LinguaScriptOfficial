@@ -66,7 +66,10 @@ If nobody speaks, reply {"lines":[]}.`;
     if (!res.ok) {
       const err = await res.text();
       console.error('transcribe-audio AI error:', res.status, err);
-      return json({ error: `Transcription failed (${res.status})` }, 502);
+      // Pass "busy" (429) straight on so the app knows to wait and retry, and
+      // include a short piece of the AI's own reason so a failure is easy to diagnose.
+      const reason = err.replace(/\s+/g, ' ').slice(0, 160);
+      return json({ error: `AI said ${res.status}: ${reason}` }, res.status === 429 ? 429 : 502);
     }
 
     const data = await res.json();
