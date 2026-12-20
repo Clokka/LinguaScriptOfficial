@@ -467,11 +467,15 @@ const Onboarding = () => {
                   const enterDemo = async () => {
                     if (enteringDemo) return;
                     setEnteringDemo(true);
+                    // Only ever a film in the learner's own language. Never fall
+                    // back to another language's film (that showed Chinese to others).
                     let film: { id: string } | null = null;
                     if (trainingYtId) {
                       const { data } = await supabase
                         .from("films")
                         .select("id")
+                        .eq("language", target)
+                        .eq("is_public", true)
                         .or(`url.ilike.%${trainingYtId}%`)
                         .limit(1)
                         .maybeSingle();
@@ -486,16 +490,6 @@ const Onboarding = () => {
                         .limit(1)
                         .maybeSingle();
                       film = anyFilm ?? null;
-                    }
-                    if (!film?.id) {
-                      // Last resort: any public film at all, so the demo never dead-ends.
-                      const { data: anyPublic } = await supabase
-                        .from("films")
-                        .select("id")
-                        .eq("is_public", true)
-                        .limit(1)
-                        .maybeSingle();
-                      film = anyPublic ?? null;
                     }
                     if (!film?.id) {
                       toast.message("The demo couldn't load right now — let's get you started instead.");
