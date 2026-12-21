@@ -489,6 +489,24 @@ async function getCommonWords(lang) {
   return words;
 }
 
+// Top N common words for the highlight settings (see GET_COMMON_WORDS).
+// Segmented scripts (Chinese, Japanese, Thai) can't be matched word-for-word
+// yet, so they report supported: false instead of highlighting nothing silently.
+async function getCommonWordsFor(language, count = 50) {
+  const lang = String(language || '').toLowerCase();
+  const n = Math.min(Math.max(Number(count) || 50, 10), 5000);
+  if (!lang || SEGMENTED.has(lang)) return { ok: true, words: [], language: lang, source: 'none', supported: false };
+  let words = [];
+  let source = 'app';
+  try { words = (await getCommonWords(lang)).slice(0, n).map((c) => c.word); } catch { words = []; }
+  if (!words.length) {
+    source = 'bundled';
+    const cov = await loadCoverage(lang);
+    if (cov) words = [...new Set(cov.words.filter(Boolean))].slice(0, n);
+  }
+  return { ok: true, words, language: lang, source, supported: words.length > 0 };
+}
+
 async function getRingPool(language) {
   const session = await getValidSession().catch(() => null);
   let lang = String(language || '').toLowerCase();
@@ -908,6 +926,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (!res.ok || !data.token_hash) return { ok: false, error: data.error || `Sign-in failed (${res.status})` };
         return { ok: true, tokenHash: data.token_hash };
       })(), sendResponse);
+
+    // The top N common words for a language, for the highlight settings.
+    // Signed in: the app's own Common Words list. Signed out or unavailable:
+    // the frequency list bundled with the extension (works offline).
+    case 'GET_COMMON_WORDS':
+      return reply(getCommonWordsFor(msg.language, msg.count), sendResponse);
 
     // The next common words to ring for this language.
     case 'GET_RING_POOL':

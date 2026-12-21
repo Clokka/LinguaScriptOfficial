@@ -116,6 +116,23 @@
         <button class="switch" id="always-switch" type="button" role="switch" aria-checked="false" aria-labelledby="always-label"></button>
       </div>
       <p class="lead" id="always-text" style="font-size:12px; margin:6px 0 0;"></p>
+      <span class="goal-label" style="display:block; margin-top:12px;">What to highlight</span>
+      <div class="langs" id="hl-modes" style="margin-top:8px; flex-wrap:wrap;">
+        <button class="lang-btn" data-mode="mine" type="button">My words</button>
+        <button class="lang-btn" data-mode="top" type="button">Common words</button>
+        <button class="lang-btn" data-mode="mine+top" type="button">My words + common</button>
+        <button class="lang-btn" data-mode="unknown" type="button">Every unknown word</button>
+      </div>
+      <span class="goal-label" style="display:block; margin-top:10px;">How many common words</span>
+      <div class="langs" id="hl-topn" style="margin-top:8px; flex-wrap:wrap;">
+        <button class="lang-btn" data-n="50" type="button">Top 50</button>
+        <button class="lang-btn" data-n="100" type="button">Top 100</button>
+        <button class="lang-btn" data-n="200" type="button">Top 200</button>
+        <button class="lang-btn" data-n="500" type="button">Top 500</button>
+        <button class="lang-btn" data-n="1000" type="button">Top 1000</button>
+      </div>
+      <p class="lead" id="hl-status" style="font-size:12px; margin:8px 0 0;"></p>
+      <p class="lead" style="font-size:11px; margin:6px 0 0;">Common words: highlighted in orange. Every unknown word: underlined in blue. Your saved words keep their colours.</p>
     </div>
     <div class="card">
       <span class="goal-label">Translation under the subtitles</span>

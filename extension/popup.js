@@ -157,6 +157,39 @@ $('always-switch').addEventListener('click', () => {
 });
 showAlways();
 
+// What to highlight: My words, Common words, both, or every unknown word,
+// and how many common words count as "top" (Top 50 … Top 1000).
+const HL_DEFAULTS = { mode: 'mine', topN: 50 };
+async function showHighlight() {
+  const { ls_highlight, ls_highlight_status: st, ls_always } = await chrome.storage.local.get(['ls_highlight', 'ls_highlight_status', 'ls_always']);
+  const hl = { ...HL_DEFAULTS, ...(ls_highlight || {}) };
+  document.querySelectorAll('#hl-modes .lang-btn').forEach((b) => { b.classList.toggle('on', b.dataset.mode === hl.mode); b.disabled = !ls_always; });
+  document.querySelectorAll('#hl-topn .lang-btn').forEach((b) => { b.classList.toggle('on', Number(b.dataset.n) === hl.topN); b.disabled = !ls_always; });
+  const status = $('hl-status');
+  if (!ls_always) { status.textContent = 'Turn on “Always colour words” above to choose what is highlighted.'; return; }
+  if (!st || st.language === undefined) { status.textContent = 'Open a video or a web page to see highlights.'; return; }
+  const lines = [];
+  if (!st.supported && hl.mode !== 'mine') lines.push('No common-word list for this language yet, so only your saved words can show. (Chinese, Japanese and Thai coming next.)');
+  if (hl.mode !== 'top' && !st.signedIn) lines.push('Log in on linguascript.co.uk to colour your saved words. Common words still show.');
+  if (hl.mode !== 'mine' && st.supported) lines.push(`Highlighting ${st.commonCount} common words (Top ${st.topN}) from ${st.commonSource === 'app' ? 'your app list' : 'the offline list'}.`);
+  if (!lines.length) lines.push(`${st.deckCount || 0} saved words${st.signedIn ? '' : ' (not signed in)'}.`);
+  status.textContent = lines.join(' ');
+}
+document.querySelectorAll('#hl-modes .lang-btn').forEach((b) => b.addEventListener('click', async () => {
+  const { ls_highlight } = await chrome.storage.local.get('ls_highlight');
+  await chrome.storage.local.set({ ls_highlight: { ...HL_DEFAULTS, ...(ls_highlight || {}), mode: b.dataset.mode } });
+  showHighlight();
+}));
+document.querySelectorAll('#hl-topn .lang-btn').forEach((b) => b.addEventListener('click', async () => {
+  const { ls_highlight } = await chrome.storage.local.get('ls_highlight');
+  await chrome.storage.local.set({ ls_highlight: { ...HL_DEFAULTS, ...(ls_highlight || {}), topN: Number(b.dataset.n) } });
+  showHighlight();
+}));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes.ls_highlight || changes.ls_highlight_status || changes.ls_always)) showHighlight();
+});
+showHighlight();
+
 // Translation line: Blurred (hover to read it, the default), Always or Off.
 async function loadSecondary() {
   const { ls_secondary: mode = 'blur' } = await chrome.storage.local.get('ls_secondary');
