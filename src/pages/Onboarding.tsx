@@ -118,31 +118,13 @@ const Onboarding = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  // Resolve the intro video for the selected learning language: a verified
-  // mapping first, then any public film already in the catalogue for that
-  // language, otherwise nothing.
+  // The intro video comes only from the verified list (TOUR_TRAINING_BY_LANG).
+  // A language with no link has no video step at all.
   useEffect(() => {
-    let cancelled = false;
-    const mapped = getTourTrainingId(target);
-    if (mapped) { setIntroVideoId(mapped); return; }
-    setIntroVideoId(null);
-    supabase
-      .from("films")
-      .select("url")
-      .eq("language", target)
-      .eq("is_public", true)
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled) return;
-        const url: string = (data as any)?.url ?? "";
-        const m = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
-        setIntroVideoId(m?.[1] ?? null);
-      });
-    return () => { cancelled = true; };
+    setIntroVideoId(getTourTrainingId(target));
   }, [target]);
 
-  const totalSteps = 4;
+  const totalSteps = getTourTrainingId(target) ? 4 : 3;
 
   const canContinue = useMemo(() => {
     if (step === 0) return !!native && !!target && native !== target && !!level;
