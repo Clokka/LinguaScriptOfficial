@@ -124,6 +124,13 @@ const Onboarding = () => {
     setIntroVideoId(getTourTrainingId(target));
   }, [target]);
 
+  // A guided tour left unfinished on this device (for example the Chinese demo
+  // from an earlier test) would resume on the next Watch page. Onboarding starts
+  // its own tour, so clear the old one first.
+  useEffect(() => {
+    try { localStorage.removeItem("ls.tourState.v1"); } catch { /* ignore */ }
+  }, []);
+
   const totalSteps = getTourTrainingId(target) ? 4 : 3;
 
   const canContinue = useMemo(() => {
