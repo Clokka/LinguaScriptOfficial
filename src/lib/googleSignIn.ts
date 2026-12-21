@@ -28,6 +28,46 @@ export async function signInWithGoogleRedirect(): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Phone app: Google's own sign-in page, returning to OUR address
+ * (https://linguascript.co.uk/auth), not Supabase's. Google shows our domain.
+ * Uses the "id_token in the fragment" flow, so no client secret is needed.
+ * The redirect address must be in the OAuth client's "Authorised redirect URIs".
+ */
+const BRANDED_RETURN = "https://linguascript.co.uk/auth";
+const PENDING_GOOGLE_KEY = "ls.googleRedirect.v1";
+
+export async function startBrandedGoogleRedirect(state: string): Promise<void> {
+  const { raw, hashed } = await makeNonce();
+  sessionStorage.setItem(PENDING_GOOGLE_KEY, JSON.stringify({ raw, state }));
+  const params = new URLSearchParams({
+    client_id: GOOGLE_WEB_CLIENT_ID,
+    redirect_uri: BRANDED_RETURN,
+    response_type: "id_token",
+    response_mode: "fragment",
+    scope: "openid email profile",
+    nonce: hashed,
+    state,
+    prompt: "select_account",
+  });
+  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+}
+
+/** Back from that Google page: the ID token and our raw nonce, or null if this isn't a return. */
+export function takeBrandedGoogleReturn(): { idToken: string; state: string; raw: string } | null {
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const idToken = fragment.get("id_token");
+  const state = fragment.get("state");
+  if (!idToken || !state) return null;
+  let pending: { raw: string; state: string } | null = null;
+  try { pending = JSON.parse(sessionStorage.getItem(PENDING_GOOGLE_KEY) || "null"); } catch { pending = null; }
+  sessionStorage.removeItem(PENDING_GOOGLE_KEY);
+  // Remove the token from the address bar straight away.
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  if (!pending || pending.state !== state) return null;
+  return { idToken, state, raw: pending.raw };
+}
+
 /** Public OAuth client ID (Google Cloud project "test 1"); same one google-auth checks. */
 export const GOOGLE_WEB_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
