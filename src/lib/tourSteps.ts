@@ -264,24 +264,18 @@ export const TOUR_STEPS: TourStep[] = [
  * The admin must have a corresponding film in the catalogue (matched by URL
  * containing this YouTube ID, or — as a fallback — by film.language).
  */
+// Languages with no link yet are left out: the onboarding skips the video step for them.
 export const TOUR_TRAINING_BY_LANG: Record<string, string> = {
-  fr: "v7G2iPeiVVg",
-  ja: "bRecoD9OsaM",
-  es: "fcYeXCacyrk",
-  it: "jJz7UhAx2u4",
-  pt: "wWoDedyb91w",
-  de: "y-sOwSKvTNU",
-  zh: "WjvTAyUc9ro",
-  ko: "9lOJxJBRj1I",
-  ar: "f47iF_Ykd-8",
-  hi: "lbsQJghnHdU",
-  th: "aNdYdSpL6zE",
-  ru: "Dlo4pxB2WUg",
-  tr: "ytwfWa1KUyY",
-  nl: "StLd7rw1BfI",
-  pl: "KfbaaG5KdKg",
-  sv: "VY24C7Bs3OM",
-  en: "31AtaK035JQ",
+  fr: "_w2IDfX9RVc",
+  ja: "nJBzcvs59N4",
+  es: "JRyE7Cm302M",
+  it: "IwowBxOLGuY",
+  pt: "upykzqbYOcM",
+  de: "qcuICpCv1iA",
+  zh: "UPWgNCyUF9U",
+  ko: "UpcZPkXr30g",
+  ru: "SWjQUwV48cg",
+  pl: "-XVg79YGZDA",
 };
 
 /**

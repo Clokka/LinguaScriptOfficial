@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
+import { PHONE_GOOGLE_CALLBACK, readPhoneGoogleReturn } from '@linguascript/core';
 import { supabase } from '@/lib/supabase';
 import {
   tapLight,
@@ -19,6 +20,16 @@ import {
   success as hapticSuccess,
   error as hapticError,
 } from '@/native/haptics';
+
+const APP_URL = 'https://linguascript.co.uk';
+
+// A random 40-letter state for one sign-in attempt (the site sends it back unchanged).
+const randomState = () => {
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let out = '';
+  for (let i = 0; i < 40; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+};
 
 type Screen = 'welcome' | 'email' | 'verify';
 
@@ -46,63 +57,28 @@ export default function AuthScreen() {
     }
   };
 
-  // ── Google Sign-In via Chrome Custom Tab ───────────────────────────────
+  // ── Google Sign-In: Google's page on linguascript.co.uk (not Supabase) ──
+  // Same branded flow as the WebView button (mobile/app/index.tsx): the site
+  // sends the learner to Google and gives back a one-use token_hash, which
+  // is then checked here with verifyOtp.
   const handleGoogleSignIn = async () => {
     tapLight();
     setLoading(true);
     try {
-      const redirectTo = 'linguascript://auth-callback';
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo, skipBrowserRedirect: true },
-      });
-
-      if (error || !data.url) {
-        Alert.alert('Google Sign-In failed', error?.message ?? 'Could not get sign-in URL');
+      const state = randomState();
+      const result = await WebBrowser.openAuthSessionAsync(
+        `${APP_URL}/auth?phone=${state}`,
+        PHONE_GOOGLE_CALLBACK,
+      );
+      if (result.type !== 'success') return; // cancelled or closed
+      const tokenHash = readPhoneGoogleReturn(result.url, state);
+      if (!tokenHash) {
+        Alert.alert('Google Sign-In failed', 'Please try again.');
         return;
       }
-
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-
-      // 'success' — Custom Tab captured the redirect URL directly
-      if (result.type === 'success') {
-        const url = result.url;
-        const parseable = url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, 'https://x/');
-        const parsed = new URL(parseable);
-        const code = parsed.searchParams.get('code');
-        if (code) {
-          const { error: exchErr } = await supabase.auth.exchangeCodeForSession(code);
-          if (exchErr) Alert.alert('Sign-in failed', exchErr.message);
-          else hapticSuccess();
-          return;
-        }
-        const fragment = url.split('#')[1] ?? '';
-        const params = new URLSearchParams(fragment);
-        const access_token = params.get('access_token');
-        const refresh_token = params.get('refresh_token');
-        if (access_token && refresh_token) {
-          const { error: sessErr } = await supabase.auth.setSession({ access_token: access_token, refresh_token: refresh_token });
-          if (sessErr) Alert.alert('Sign-in failed', sessErr.message);
-          else hapticSuccess();
-        } else {
-          Alert.alert('Sign-in failed', 'No session returned. Please try again.');
-        }
-        return;
-      }
-
-      // 'cancel' / 'dismiss' — On some Android devices the Custom Tab closes
-      // without returning a URL even though the deep link was handled by the
-      // global Linking listener in _layout.tsx. Wait briefly then check.
-      if (result.type === 'cancel' || result.type === 'dismiss') {
-        await new Promise((r) => setTimeout(r, 800));
-        const { data: sessData } = await supabase.auth.getSession();
-        if (!sessData.session) {
-          // Session not yet established — the Linking listener may still fire.
-          // Don't show an error; just silently release the loading state.
-        } else {
-          hapticSuccess();
-        }
-      }
+      const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+      if (error) Alert.alert('Sign-in failed', error.message);
+      else hapticSuccess();
     } catch (e: any) {
       Alert.alert('Error', e?.message ?? 'An unexpected error occurred');
     } finally {

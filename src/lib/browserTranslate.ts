@@ -183,7 +183,9 @@ export async function translateWord(
     ]);
     const error = res.error;
     const data = res.data as Partial<Record<keyof WordTranslation, string | boolean>> | null;
-    if (!error && typeof data?.translation === "string" && data.translation) {
+    // A server answer that's just the word again (e.g. Chinese 嗨 → 嗨) is not a
+    // translation: fall through to the browser translator instead of showing it.
+    if (!error && typeof data?.translation === "string" && data.translation && !isPlaceholderMeaning(data.translation, word)) {
       if (single) rememberMeaning(word, from, to, data.translation);
       return {
         translation: data.translation,

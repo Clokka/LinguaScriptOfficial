@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useT } from "@/i18n";
 import { UiLanguageSwitcher } from "@/components/UiLanguageSwitcher";
 import { applyGuestOnboarding } from "@/lib/guestOnboarding";
-import { GOOGLE_WEB_CLIENT_ID, canUseGoogleButton, googleCredentialHash, loadGoogleScript, makeNonce, signInWithGoogleCredential, signInWithGoogleRedirect } from "@/lib/googleSignIn";
+import { GOOGLE_WEB_CLIENT_ID, canUseGoogleButton, googleCredentialHash, loadGoogleScript, makeNonce, signInWithGoogleCredential, signInWithGoogleRedirect, startBrandedGoogleRedirect, takeBrandedGoogleReturn } from "@/lib/googleSignIn";
 import { isPhoneGoogleState, phoneGoogleReturn } from "@linguascript/core/phoneGoogle";
 
 function GoogleIcon() {
@@ -190,6 +190,23 @@ const Auth = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Back from Google's branded page (phone app): turn Google's ID token into the
+  // one-use token the app expects, then hand it back to the app. On failure the
+  // app gets an error and shows its own message.
+  useEffect(() => {
+    const back = takeBrandedGoogleReturn();
+    if (!back) return;
+    void (async () => {
+      try {
+        const hash = await googleCredentialHash(back.idToken, back.raw);
+        window.location.assign(phoneGoogleReturn(hash, back.state));
+      } catch {
+        window.location.assign(`linguascript://auth-callback#state=${encodeURIComponent(back.state)}&error=1`);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Phone Custom Tab flow: when ?phone=<state> is present we're running in a Chrome
   // Custom Tab opened by the app. Popups are blocked there, so instead of showing the
   // GIS button (which would silently do nothing), immediately redirect to Google.
@@ -204,16 +221,9 @@ const Auth = () => {
     phoneAutoRedirectDone.current = true;
     void (async () => {
       try {
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            // Supabase sends ?code= back to this same URL (?phone=state still present).
-            // The session effect picks it up, calls finishSignIn → which detects phoneState
-            // and redirects to linguascript://auth-callback to close the Custom Tab.
-            redirectTo: window.location.href,
-          },
-        });
-        if (error) throw error;
+        // Google's own page, which returns to linguascript.co.uk/auth (not Supabase),
+        // so Google shows our domain. takeBrandedGoogleReturn picks it up below.
+        await startBrandedGoogleRedirect(phoneState);
       } catch (e) {
         toast({ title: "Google sign-in failed", description: "Please try again.", variant: "destructive" });
       }
