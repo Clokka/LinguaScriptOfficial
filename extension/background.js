@@ -14,7 +14,10 @@ importScripts('sites.js');
 
 // ─── Install: show the welcome page ──────────────────────────────────────────
 
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  // "Circle common words" is ON unless the learner turns it off: write the default once.
+  const { ls_rings } = await chrome.storage.local.get(['ls_rings']).catch(() => ({}));
+  if (ls_rings === undefined) await chrome.storage.local.set({ ls_rings: true }).catch(() => {});
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
 });
 

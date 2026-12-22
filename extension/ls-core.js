@@ -414,7 +414,11 @@
       this._on = ls_rings !== false;
       if (!this._on) { this._pool = new Set(); this._picked.clear(); this.band = 0; Deck.repaintAll(); return; }
       const res = await send({ type: 'GET_RING_POOL', language: lang });
-      if (!res?.ok || lang !== learningLang || !this._on) return;
+      if (!res?.ok) {
+        chrome.storage.local.set({ ls_ring_status: { language: lang, band: 0, left: 0, error: res?.error || 'could not load the word list' } });
+        return;
+      }
+      if (lang !== learningLang || !this._on) return;
       this._pool = new Set((res.words || []).map(normalizeToken));
       this.band = res.band || 0;
       this.total = res.total || 0;
@@ -426,7 +430,7 @@
           if (p?.ok && p.supported) chrome.storage.local.set({ ls_ring_start: { ...st, [lang]: { band: this.band, decks: p.decks } } });
         }
       }
-      chrome.storage.local.set({ ls_ring_status: { language: lang, band: res.band || 0, left: res.left || 0, done: !!res.done } });
+      chrome.storage.local.set({ ls_ring_status: { language: lang, band: res.band || 0, left: res.left || 0, done: !!res.done, error: res.error || null, accountError: res.accountError || null } });
       Deck.repaintAll();
     },
     beginLine() { this._sync(); this._lineCount = 0; },
