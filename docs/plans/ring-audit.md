@@ -46,3 +46,29 @@ Check the stored `ls_rings` value first, then `GET_RING_POOL` with and without
 an account, then the subtitle path (`makeWordSpan` with claim=true). Do not
 change the lookup order or the 4-per-line limit without asking. Test in
 Chromium with stubs, then build a new zip in extension-build/."
+
+## YouTube audit (2.3.2)
+YouTube has two subtitle modes (`extension/adapters/youtube.js`):
+1. **Caption file** (`mount` → `fetchSubtitles` → `startSync` → `renderPrimary`).
+2. **On-screen captions** when the caption file is refused (`startScreenCaptions`
+   → `LSCore.LiveCaptions` → `renderPrimary` in `ls-core.js`).
+
+Both call the ring code (`Rings.beginLine` + `makeWordSpan(…, true)`).
+
+Tested in Chromium with a fake watch page, fake `<video>` and fake caption
+track (`ringtest/yt.js` in the session scratchpad):
+- Caption-file mode: "maison", "chat", "le" get circles. Passes.
+- On-screen mode (caption file blocked): circles show once the caption text
+  changes. Passes. If the text never changes, nothing is drawn (correct).
+
+Fixed in 2.3.2:
+- The ring list now retries (up to 5 times, 3–15 s apart) when it fails, instead
+  of waiting for a language change.
+- Highlight options are no longer greyed out. Picking one turns colouring on.
+
+Not found in code: a YouTube-only break. What is still unknown needs the live
+YouTube page: its real caption DOM, and whether its CSS clips the circles.
+Check on a French video with subtitles on:
+- The "Circle common words on videos" line in the pop-up.
+- The subtitle panel status line (under the video).
+- Console: `LSCore.Rings._pool.size` and `LSCore.Rings._on`.

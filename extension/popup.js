@@ -141,6 +141,15 @@ async function showAlways() {
     ? 'On. Your saved words are red, orange, green or gold on websites. Click one to see it, or highlight a new word to add it. Alt+K turns this off and on.'
     : 'Off. Turn it on to colour your saved words on every website. Chrome will ask your permission.';
 }
+// Must run straight from a click: Chrome only shows the permission box then.
+function turnAlwaysOn() {
+  // Saved first: Chrome's permission box can close this pop-up.
+  chrome.storage.local.set({ ls_always: true });
+  chrome.permissions.request({ origins: ALL_SITES }, (ok) => {
+    if (!ok) chrome.storage.local.set({ ls_always: false });
+    showAlways();
+  });
+}
 $('always-switch').addEventListener('click', () => {
   const on = $('always-switch').getAttribute('aria-checked') !== 'true';
   if (!on) {
@@ -148,12 +157,7 @@ $('always-switch').addEventListener('click', () => {
     chrome.permissions.remove({ origins: ALL_SITES }, () => { void chrome.runtime.lastError; showAlways(); });
     return;
   }
-  // Saved first: Chrome's permission box can close this pop-up.
-  chrome.storage.local.set({ ls_always: true });
-  chrome.permissions.request({ origins: ALL_SITES }, (ok) => {
-    if (!ok) chrome.storage.local.set({ ls_always: false });
-    showAlways();
-  });
+  turnAlwaysOn();
 });
 showAlways();
 
@@ -163,10 +167,10 @@ const HL_DEFAULTS = { mode: 'mine', topN: 50 };
 async function showHighlight() {
   const { ls_highlight, ls_highlight_status: st, ls_always } = await chrome.storage.local.get(['ls_highlight', 'ls_highlight_status', 'ls_always']);
   const hl = { ...HL_DEFAULTS, ...(ls_highlight || {}) };
-  document.querySelectorAll('#hl-modes .lang-btn').forEach((b) => { b.classList.toggle('on', b.dataset.mode === hl.mode); b.disabled = !ls_always; });
-  document.querySelectorAll('#hl-topn .lang-btn').forEach((b) => { b.classList.toggle('on', Number(b.dataset.n) === hl.topN); b.disabled = !ls_always; });
+  document.querySelectorAll('#hl-modes .lang-btn').forEach((b) => b.classList.toggle('on', b.dataset.mode === hl.mode));
+  document.querySelectorAll('#hl-topn .lang-btn').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) === hl.topN));
   const status = $('hl-status');
-  if (!ls_always) { status.textContent = 'Turn on “Always colour words” above to choose what is highlighted.'; return; }
+  if (!ls_always) { status.textContent = 'Off. Pick an option above to turn colouring on.'; return; }
   if (!st || st.language === undefined) { status.textContent = 'Open a video or a web page to see highlights.'; return; }
   const lines = [];
   if (!st.supported && hl.mode !== 'mine') lines.push('No common-word list for this language yet, so only your saved words can show. (Chinese, Japanese and Thai coming next.)');
@@ -175,12 +179,16 @@ async function showHighlight() {
   if (!lines.length) lines.push(`${st.deckCount || 0} saved words${st.signedIn ? '' : ' (not signed in)'}.`);
   status.textContent = lines.join(' ');
 }
+// Picking an option turns colouring on (asking for the site permission first, if needed).
+const pickHighlight = () => { if ($('always-switch').getAttribute('aria-checked') !== 'true') turnAlwaysOn(); };
 document.querySelectorAll('#hl-modes .lang-btn').forEach((b) => b.addEventListener('click', async () => {
+  pickHighlight();
   const { ls_highlight } = await chrome.storage.local.get('ls_highlight');
   await chrome.storage.local.set({ ls_highlight: { ...HL_DEFAULTS, ...(ls_highlight || {}), mode: b.dataset.mode } });
   showHighlight();
 }));
 document.querySelectorAll('#hl-topn .lang-btn').forEach((b) => b.addEventListener('click', async () => {
+  pickHighlight();
   const { ls_highlight } = await chrome.storage.local.get('ls_highlight');
   await chrome.storage.local.set({ ls_highlight: { ...HL_DEFAULTS, ...(ls_highlight || {}), topN: Number(b.dataset.n) } });
   showHighlight();

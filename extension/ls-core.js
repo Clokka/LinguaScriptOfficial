@@ -416,8 +416,11 @@
       const res = await send({ type: 'GET_RING_POOL', language: lang });
       if (!res?.ok) {
         chrome.storage.local.set({ ls_ring_status: { language: lang, band: 0, left: 0, error: res?.error || 'could not load the word list' } });
+        // The background can be waking up: try again a few times instead of giving up.
+        if ((this._retries = (this._retries || 0) + 1) <= 5) setTimeout(() => this.load(), 3000 * this._retries);
         return;
       }
+      this._retries = 0;
       if (lang !== learningLang || !this._on) return;
       this._pool = new Set((res.words || []).map(normalizeToken));
       this.band = res.band || 0;
