@@ -511,20 +511,30 @@ async function getRingPool(language) {
   const session = await getValidSession().catch(() => null);
   let lang = String(language || '').toLowerCase();
   let deck = new Map();
+  // Your saved words only decide which common words are still left to circle.
+  // If the account lookup fails, keep circling from the list anyway (nothing is
+  // hidden silently) and say so in the status line.
+  let accountError = null;
   if (session) {
-    const langs = await getLanguages(session);
-    if (!langs.languages.includes(lang)) lang = langs.language || lang;
-    if (lang) deck = await getDeckIndexCached(session.user.id, lang, session.access_token);
+    try {
+      const langs = await getLanguages(session);
+      if (!langs.languages.includes(lang)) lang = langs.language || lang;
+      if (lang) deck = await getDeckIndexCached(session.user.id, lang, session.access_token);
+    } catch (e) {
+      accountError = e?.message || 'account lookup failed';
+      deck = new Map();
+    }
   }
   if (!lang || !RING_LANGS.has(lang)) return { ok: true, words: [], language: lang, band: 0, left: 0 };
   const common = await getCommonWords(lang);
+  if (!common.length) return { ok: true, words: [], language: lang, band: 0, left: 0, error: 'common-word list unavailable', accountError };
   // The current deck: the block of 50 holding the most frequent unsaved word.
   const first = common.find((c) => !deck.has(c.word));
-  if (!first) return { ok: true, words: [], language: lang, band: 0, left: 0, done: common.length > 0 };
+  if (!first) return { ok: true, words: [], language: lang, band: 0, left: 0, done: true, accountError };
   const band = Math.ceil(first.rank / RING_STEP) * RING_STEP;
   const inBand = common.filter((c) => c.rank <= band);
   const words = inBand.filter((c) => !deck.has(c.word)).map((c) => c.word);
-  return { ok: true, words, language: lang, band, left: words.length, total: inBand.length };
+  return { ok: true, words, language: lang, band, left: words.length, total: inBand.length, accountError };
 }
 
 // ─── Vocabulary growth: what share of film & TV words are yours ──────────────
