@@ -50,12 +50,29 @@ export async function getWordAudioUrl(lang: string, word: string, makeIfMissing 
   return data.url as string;
 }
 
-/** Plays the stored clip. Returns false when there is none (or it could not play), so the caller can use the phone voice. */
+/**
+ * How long a tap waits for the stored clip before the phone voice takes over.
+ * A clip that is already known (or arrives in this time) plays instead; after
+ * that the phone voice speaks at once and the clip is only kept for next time.
+ */
+const STORED_WAIT_MS = 250;
+
+/**
+ * Plays the stored clip if it is ready within STORED_WAIT_MS. Returns false when
+ * there is none in time (or it could not play), so the caller uses the phone voice
+ * right away instead of waiting on the server.
+ */
 export async function playStoredWordAudio(lang: string, word: string): Promise<boolean> {
-  const url = await getWordAudioUrl(lang, word);
+  const lookup = getWordAudioUrl(lang, word);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const url = await Promise.race([
+    lookup,
+    new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), STORED_WAIT_MS); }),
+  ]);
+  clearTimeout(timer);
   if (!url) {
-    // No clip yet: make one for next time, without making the learner wait for it.
-    void getWordAudioUrl(lang, word, true);
+    // Not ready in time: make a clip for next time once the lookup settles, never blocking the tap.
+    void lookup.then((found) => { if (!found) void getWordAudioUrl(lang, word, true); });
     return false;
   }
   try {
