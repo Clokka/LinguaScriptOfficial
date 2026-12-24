@@ -6,7 +6,7 @@
 // 4. Rose + tulip fade in on either side.
 // Optional accessories (sneakers/hat) equipped by the gift creator are
 // attached to the hedgehog just before it fades in.
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import gsap from "gsap";
@@ -39,6 +39,8 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
   ({ petGlb = DEFAULT_PET_GLB, accessories = [], showFlowers = false, onReady, onOpenComplete, size = 320, hideGround = false }, ref) => {
     const hostRef = useRef<HTMLDivElement>(null);
     const openFnRef = useRef<() => void>(() => {});
+    // No 3D on this device: a flat present that still opens, never a crashed page.
+    const [flat, setFlat] = useState<"closed" | "open" | null>(null);
 
     useImperativeHandle(ref, () => ({
       open: () => openFnRef.current(),
@@ -57,7 +59,18 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
       let disposed = false;
       let raf = 0;
 
-      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      let renderer: THREE.WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      } catch {
+        setFlat("closed");
+        openFnRef.current = () => {
+          setFlat("open");
+          onOpenCompleteRef.current?.();
+        };
+        onReadyRef.current?.();
+        return;
+      }
       renderer.setSize(size, size);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -169,7 +182,7 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
           presentOpenAction.time = 0;
         }
         maybeReady();
-      });
+      }, undefined, maybeReady);
 
       // --- Pet (whichever pet the gift is for) ---
       loader.load(petGlb, async (gltf) => {
@@ -197,7 +210,7 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
           setOpacityForAccessories(0);
         }
         maybeReady();
-      });
+      }, undefined, maybeReady);
 
       const setOpacityForAccessories = (opacity: number) => {
         if (!hedgehogModel) return;
@@ -293,7 +306,11 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
 
         // Hedgehog reveal
         window.setTimeout(() => {
-          if (disposed || !hedgehogModel) return;
+          if (disposed) return;
+          if (!hedgehogModel) {
+            onOpenCompleteRef.current?.(); // model didn't load: the gift must still be claimable
+            return;
+          }
           hedgehogModel.visible = true;
           hedgehogModel.position.y = -0.95;
 
@@ -390,8 +407,11 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
       <div
         ref={hostRef}
         style={{ width: size, height: size }}
-        className="mx-auto"
-      />
+        className="mx-auto flex items-center justify-center"
+      >
+        {flat === "closed" && <span style={{ fontSize: size * 0.45 }} aria-hidden>🎁</span>}
+        {flat === "open" && <img src="/logo.svg" alt="Your new pet" style={{ width: size * 0.6 }} />}
+      </div>
     );
   }
 );
