@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { hasActivePro } from "@/lib/proAccess";
 import { hasSpeechSynthesis, speakViaCloud } from "@/lib/cloudSpeech";
 import { playStoredWordAudio } from "@/lib/wordAudio";
+import { languageProps, setPerson } from "@/lib/analytics";
 import {
   addLanguageProfile,
   getLanguageProfile,
@@ -129,7 +130,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     setReady(false);
     supabase
       .from("profiles")
-      .select("learning_language, is_pro, pro_expires_at, cef_level")
+      .select("learning_language, native_language, onboarded, is_pro, pro_expires_at, cef_level")
       .eq("user_id", user.id)
       .maybeSingle()
       .then(({ data }) => {
@@ -151,6 +152,13 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
               .eq("user_id", user.id)
               .then(() => {});
           }
+        }
+
+        // Only answers the learner gave: before onboarding the row may still
+        // hold the database defaults, which would show the wrong language.
+        const answered = Boolean((data as any)?.onboarded || level);
+        if (answered || pending) {
+          setPerson(languageProps({ native: answered ? (data as any)?.native_language : null, learning: lang, level }));
         }
 
         if (lang) {
@@ -184,6 +192,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     localStorage.removeItem(PENDING_LANGUAGE_KEY);
+    setPerson(languageProps({ learning: norm }));
     supabase
       .from("profiles")
       .update({ learning_language: norm })

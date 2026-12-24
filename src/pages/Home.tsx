@@ -18,6 +18,7 @@ import { loadShares, filmCoverage, type FilmCoverage } from "@/lib/filmCoverage"
 import { isInApp } from "@/components/AppWelcome";
 import { AppTabs } from "@/components/AppTabs";
 import { HomeworkCard } from "@/components/HomeworkCard";
+import { STORE_LINKS } from "@/components/landing/StoreBadges";
 
 interface Row { word: string; state: string; next_review: string | null; interval_days: number | null; state_changed_at: string | null; created_at: string | null; green_revealed_at?: string | null }
 interface Counts { red: number; orange: number; green: number; gold: number; blue: number }
@@ -150,7 +151,7 @@ export default function Home() {
 
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {extension === true && <span>Extension <b className="text-emerald-400">✓ connected</b></span>}
-          {extension === false && !isInApp() && <a className="underline" href="https://chromewebstore.google.com/detail/linguascript-learn-langua/pdooaedahecfoajjgjkmfeejffipfjfe" target="_blank" rel="noopener noreferrer">Get the Chrome extension</a>}
+          {extension === false && !isInApp() && <a className="underline" href={STORE_LINKS.chrome} target="_blank" rel="noopener noreferrer">Get the Chrome extension</a>}
           {isInApp() && <span>Phone app <b className="text-emerald-400">✓ connected</b></span>}
         </p>
       </main>

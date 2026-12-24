@@ -20,12 +20,14 @@
  */
 import { posthogStarted, withPosthog } from "@/lib/posthog";
 import { captureAttribution, segment } from "@/lib/experiments";
+import { getLanguageLabel } from "@/lib/languages";
 
 export type AnalyticsEvent =
   | "school_enquiry_submitted"
   | "cta_clicked"
   | "signup_started"
   | "signed_up"
+  | "onboarding_language_chosen"
   | "onboarding_step_completed"
   | "onboarding_completed"
   | "video_started"
@@ -40,6 +42,7 @@ export type AnalyticsEvent =
   | "paywall_viewed"
   | "checkout_started"
   | "upgrade_completed"
+  | "chrome_store_clicked"
   | "extension_connected"
   | "write_checked"
   | "speak_finished"
@@ -119,4 +122,17 @@ export function setPerson(props: Props) {
   try {
     withPosthog((posthog) => posthog.setPersonProperties(props));
   } catch { /* never break the app */ }
+}
+
+/**
+ * The languages as readable PostHog properties ("Portuguese", not "pt"), so a
+ * report or a person's page says at a glance what they speak and want to learn.
+ * Empty answers are left out, so they never wipe a real one.
+ */
+export function languageProps(a: { native?: string | null; learning?: string | null; level?: string | null }): Props {
+  const props: Props = {};
+  if (a.native) props.native_language = getLanguageLabel(a.native.toLowerCase());
+  if (a.learning) props.learning_language = getLanguageLabel(a.learning.toLowerCase());
+  if (a.level) props.language_level = /^(beginner|a1)$/i.test(a.level) ? "Beginner (A1)" : a.level.toUpperCase();
+  return props;
 }
