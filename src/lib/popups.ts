@@ -3,12 +3,12 @@
 //   1. Only ONE at a time. They used to open together on sign-in and stack
 //      ("Welcome back" streak card on top of "Help us personalise").
 //      Earlier claims win; the others wait and appear after it closes.
-//   2. Never on sign-in / setup / team pages, and never in a tab the Chrome
+//   2. Never on sign-in / setup / team / gift pages, and never in a tab the Chrome
 //      extension opened to sign in (/auth?ext=1): that tab closes and the
 //      learner goes straight back to their video.
 import { useSyncExternalStore } from "react";
 
-const QUIET_PAGES = /^\/(auth|onboarding|reset-password|hq|partners|admin|teacher|for-schools|schools)(\/|$)/;
+const QUIET_PAGES = /^\/(auth|onboarding|reset-password|hq|partners|admin|teacher|for-schools|schools|gift|pro-gift|pro-chameleon|thechameleonmethod)(\/|$)/;
 const EXT_TAB_KEY = "ls.extSignInTab";
 
 /** Called when a page is opened with ?ext=1 (ExtensionAccountSync). */

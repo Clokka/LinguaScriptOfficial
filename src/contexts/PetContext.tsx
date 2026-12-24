@@ -2,6 +2,8 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef, Re
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { PETS } from "@/lib/pets";
+import { claimFreeChameleon, hasPendingFreeChameleon } from "@/lib/freeChameleon";
+import { toast } from "sonner";
 
 // "perfect" is the chained 100% celebration — handled specially in PetCompanion
 export type ReactionType = "celebrate" | "dance" | "wave" | "happy" | "excited" | "perfect" | "idle";
@@ -93,6 +95,18 @@ export function PetProvider({ children }: { children: ReactNode }) {
           .eq("user_id", user.id);
       }
       setIsCompanionVisible(true);
+
+      // "Keep my chameleon" was tapped before signing in: finish it now, wherever
+      // sign-up led (onboarding, email link). The gift page shows its own message.
+      if (hasPendingFreeChameleon()) {
+        const { error } = await claimFreeChameleon();
+        if (!error) {
+          setPetCollection((prev) => (prev.includes(DEFAULT_PET_ID) ? prev : [...prev, DEFAULT_PET_ID]));
+          if (!new URLSearchParams(window.location.search).has("claim")) {
+            toast.success("Your free chameleon is in your account 🦎");
+          }
+        }
+      }
     };
 
     loadPets();

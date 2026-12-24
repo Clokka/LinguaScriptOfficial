@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { getPetById } from "@/lib/pets";
 import { usePet } from "@/contexts/PetContext";
+import { FreeChameleonGift } from "@/components/landing/FreeChameleonGift";
 import { GiftUnboxScene, type GiftUnboxHandle } from "@/components/pets/GiftUnboxScene";
 
 type Status =
@@ -34,7 +35,18 @@ function isInstagramInAppBrowser(): boolean {
   return /Instagram|FBAN|FBAV/i.test(ua);
 }
 
+/** /gift = the free chameleon for everyone; /gift?token=… = a pet sent by a friend. */
 export default function GiftClaim() {
+  const [params] = useSearchParams();
+  if (params.get("token")) return <TokenGiftClaim />;
+  return (
+    <main className="min-h-screen bg-[#08080B] text-white flex items-center justify-center px-4 py-12">
+      <FreeChameleonGift returnTo="/gift" />
+    </main>
+  );
+}
+
+function TokenGiftClaim() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
@@ -109,7 +121,7 @@ export default function GiftClaim() {
 
   const handleClaim = async () => {
     if (!user) {
-      navigate(`/auth?redirect=/gift?token=${token}`);
+      navigate(`/auth?next=${encodeURIComponent(`/gift?token=${token}`)}`);
       return;
     }
     setStatus("claiming");
@@ -256,7 +268,7 @@ export default function GiftClaim() {
                           size="lg"
                           className="w-full"
                           onClick={() =>
-                            navigate(`/auth?redirect=/gift?token=${token}`)
+                            navigate(`/auth?next=${encodeURIComponent(`/gift?token=${token}`)}`)
                           }
                         >
                           Sign in to claim

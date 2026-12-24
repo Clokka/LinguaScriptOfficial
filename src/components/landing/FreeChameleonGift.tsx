@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { GiftUnboxScene, type GiftUnboxHandle } from "@/components/pets/GiftUnboxScene";
-import { supabase } from "@/integrations/supabase/client";
+import { claimFreeChameleon, rememberFreeChameleon } from "@/lib/freeChameleon";
+import { usePet } from "@/contexts/PetContext";
 import { useAuth } from "@/hooks/useAuth";
 import { DECK } from "@/lib/deck-colors";
 import { MagneticButton } from "@/components/landing/MagneticButton";
@@ -19,38 +20,32 @@ import { MagneticButton } from "@/components/landing/MagneticButton";
  */
 const PET_ID = "chameleon";
 const PET_GLB = "/pets/Chameleon_Animations.glb";
-/** Auth bounces back here so the claim can finish after sign-up. */
-const RETURN_TO = "/thechameleonmethod?claim=chameleon";
 
 type Phase = "closed" | "opening" | "opened" | "claimed";
 
-export const FreeChameleonGift = () => {
+/** returnTo: the page this sits on; auth bounces back there to finish the claim. */
+export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod" }: { returnTo?: string }) => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { user, loading: authLoading } = useAuth();
+  const { addToCollection } = usePet();
 
   const sceneRef = useRef<GiftUnboxHandle>(null);
   const [phase, setPhase] = useState<Phase>("closed");
   const [claiming, setClaiming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
 
   const claim = async () => {
     setClaiming(true);
     setError(null);
-    const { data, error: rpcError } = await (
-      supabase.rpc as unknown as (
-        fn: string,
-        args: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { message: string } | null }>
-    )("claim_free_pet", { p_pet_id: PET_ID });
-
+    const { error: claimError } = await claimFreeChameleon();
     setClaiming(false);
-    const result = data as { ok?: boolean; error?: string } | null;
-
-    if (rpcError || result?.error) {
-      setError(result?.error ?? rpcError?.message ?? "Something went wrong.");
+    if (claimError) {
+      setError("We couldn't add your chameleon just now. Please try again.");
       return;
     }
+    await addToCollection(PET_ID);
     setPhase("claimed");
   };
 
@@ -67,8 +62,13 @@ export const FreeChameleonGift = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user]);
 
+  // Claimed straight after sign-in: open the box so he's standing there, not a shut present.
+  useEffect(() => {
+    if (phase === "claimed" && sceneReady) sceneRef.current?.open();
+  }, [phase, sceneReady]);
+
   const open = () => {
-    if (phase !== "closed") return;
+    if (phase !== "closed" || !sceneReady) return;
     setPhase("opening");
     sceneRef.current?.open?.();
   };
@@ -101,6 +101,7 @@ export const FreeChameleonGift = () => {
           ref={sceneRef}
           petGlb={PET_GLB}
           size={320}
+          onReady={() => setSceneReady(true)}
           onOpenComplete={() => setPhase((p) => (p === "opening" ? "opened" : p))}
         />
       </div>
@@ -110,10 +111,11 @@ export const FreeChameleonGift = () => {
           <motion.div key="cta" exit={{ opacity: 0, y: -8 }}>
             <MagneticButton
               onClick={open}
-              className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B]"
+              disabled={!sceneReady}
+              className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B] disabled:opacity-60"
               style={{ backgroundColor: DECK.green }}
             >
-              Open your gift
+              {sceneReady ? "Open your gift" : "Wrapping your gift…"}
             </MagneticButton>
           </motion.div>
         )}
@@ -127,7 +129,10 @@ export const FreeChameleonGift = () => {
           >
             <p className="text-white/70">Create a free account to keep him.</p>
             <MagneticButton
-              onClick={() => navigate(`/auth?redirect=${encodeURIComponent(RETURN_TO)}`)}
+              onClick={() => {
+                rememberFreeChameleon();
+                navigate(`/auth?next=${encodeURIComponent(`${returnTo}?claim=${PET_ID}`)}`);
+              }}
               className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B]"
               style={{ backgroundColor: DECK.green }}
             >

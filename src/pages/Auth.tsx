@@ -66,7 +66,9 @@ const Auth = () => {
   const { t } = useT();
   const [searchParams] = useSearchParams();
   const inviteToken = searchParams.get("invite");
-  const next = searchParams.get("next") || (inviteToken ? "/classes" : "/discover");
+  // ?next= is the name; ?redirect= is still used by some links. Only our own pages are honoured.
+  const wanted = searchParams.get("next") || searchParams.get("redirect") || "";
+  const next = /^\/(?![\/\\])/.test(wanted) ? wanted : inviteToken ? "/classes" : "/discover";
   const { toast } = useToast();
   const phoneState = searchParams.get("phone");
   const pendingPhoneState = useRef("");
