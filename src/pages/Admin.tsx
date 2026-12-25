@@ -1,10 +1,10 @@
-// /admin — the team's admin. Sign in first; each job sees only its own areas
-// (src/lib/adminAreas.ts). Tabs on top on laptops, a bottom bar on phones.
+// /admin — the team's admin. Sign in first; each person sees only the areas the
+// master ticked for them on /admin/admin (src/lib/adminAreas.ts). Tabs on top on laptops, a bottom bar on phones.
 // Kept brief on purpose: deep numbers live in PostHog.
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { useTeamRoles } from "@/hooks/useTeamRoles";
+import { useTeamAccess } from "@/hooks/useTeamAccess";
 import { areasFor, type AdminArea } from "@/lib/adminAreas";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/premium";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import "./admin.css";
 
 const HomeArea = lazy(() => import("@/components/admin/HomeArea"));
+const Master = lazy(() => import("@/components/admin/Master"));
 const People = lazy(() => import("@/components/admin/People"));
 const Ugc = lazy(() => import("@/components/admin/Ugc"));
 const TeamArea = lazy(() => import("@/components/admin/TeamArea"));
@@ -29,12 +30,14 @@ const Dictionary = lazy(() => import("@/components/admin/Dictionary").then((m) =
 const VideoCache = lazy(() => import("@/components/admin/VideoCache").then((m) => ({ default: m.VideoCache })));
 
 /** On phones the first four sit in the bottom bar; the rest are under More. */
-const PHONE_FIRST: AdminArea[] = ["home", "people", "campaigns", "payments", "ugc", "tracking", "team"];
+const PHONE_FIRST: AdminArea[] = ["home", "people", "campaigns", "payments", "ugc", "tracking", "partners", "videos", "website", "team"];
 
 export default function Admin() {
   const navigate = useNavigate();
-  const { status, user, roles, retry } = useTeamRoles();
-  const [params, setParams] = useSearchParams();
+  const { status, user, member, master, areas: ticked, retry } = useTeamAccess();
+  const onMasterPage = /^\/admin\/admin\/?$/.test(useLocation().pathname);
+  const [preview, setPreview] = useState<{ who: string; areas: string[] } | null>(null);
+  const [params] = useSearchParams();
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
 
@@ -53,41 +56,57 @@ export default function Admin() {
 
   if (status === "loading") return <Frame><Skeleton className="h-64" /></Frame>;
   if (status === "error") return <Frame><Message title="The admin didn't load" text="We couldn't check your team login. Check your internet and try again."><Button onClick={retry}>Try again</Button></Message></Frame>;
-  if (status === "signed-out") return <Frame><Message title="LinguaScript admin" text="Sign in with your team account."><Button onClick={() => navigate("/auth?next=/admin")}>Sign in</Button></Message></Frame>;
+  if (status === "signed-out") return <Frame><Message title="LinguaScript admin" text="Sign in with your team account."><Button onClick={() => navigate(`/auth?next=${onMasterPage ? "/admin/admin" : "/admin"}`)}>Sign in</Button></Message></Frame>;
 
-  const areas = areasFor(roles);
-  if (areas.length === 0) return (
+  if (!member) return (
     <Frame><Message title="This page is for the team" text={`You're signed in as ${user?.email ?? "someone else"}. Ask Rowan for a team login.`}>
       <Button onClick={() => navigate("/")}>Go to LinguaScript</Button>
       <Button variant="outline" onClick={() => void supabase.auth.signOut()}>Use another account</Button>
     </Message></Frame>
   );
 
+  // The master can look at the admin as one of the team. It only hides things on
+  // this screen: the master's own login still does the loading.
+  const isMaster = master && !preview;
+  const areas = areasFor(isMaster, preview ? preview.areas : ticked);
+  const masterPage = onMasterPage && isMaster;
   const area = areas.find((a) => a.id === params.get("tab")) ?? areas[0];
-  const go = (id: AdminArea) => { setMore(false); setParams(id === "home" ? {} : { tab: id }); window.scrollTo(0, 0); };
-  const isAdmin = roles.includes("admin");
+  const go = (id: AdminArea) => {
+    setMore(false);
+    if (id === "website") { if (!preview) navigate("/hq"); return; }
+    navigate(id === "home" ? "/admin" : `/admin?tab=${id}`);
+    window.scrollTo(0, 0);
+  };
   const bar = PHONE_FIRST.map((id) => areas.find((a) => a.id === id)).filter((a) => !!a).slice(0, 4);
   const rest = areas.filter((a) => !bar.includes(a));
 
   return (
     <Frame
       nav={<nav aria-label="Admin areas" className="hidden min-w-0 gap-0.5 overflow-x-auto md:flex">{areas.map((a) => (
-        <button key={a.id} type="button" onClick={() => go(a.id)} aria-current={a.id === area.id ? "page" : undefined}
-          className={cn("whitespace-nowrap rounded-lg px-3 py-2 text-sm font-bold", a.id === area.id ? "bg-[#d9f5e1] text-[#0d5a28]" : "text-muted-foreground hover:bg-muted")}>{a.label}</button>
+        <button key={a.id} type="button" onClick={() => go(a.id)} aria-current={!masterPage && a.id === area.id ? "page" : undefined}
+          className={cn("whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-bold", !masterPage && a.id === area.id ? "bg-[#d9f5e1] text-[#0d5a28]" : "text-muted-foreground hover:bg-muted")}>{a.label}</button>
       ))}</nav>}
-      right={<Button size="sm" variant="ghost" onClick={() => navigate("/hq")}>Website HQ</Button>}
+      right={isMaster && <Button size="sm" variant={masterPage ? "default" : "outline"} onClick={() => navigate("/admin/admin")}>Who sees what</Button>}
     >
-      <div><h1 className="text-xl font-extrabold">{area.label}</h1><p className="text-sm text-muted-foreground">{area.hint}</p></div>
+      {preview && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-foreground px-4 py-2 text-sm text-background">
+          <span>You're seeing the tabs that <b className="break-all">{preview.who}</b> sees.</span>
+          <Button size="sm" variant="secondary" onClick={() => { setPreview(null); navigate("/admin/admin"); }}>Stop</Button>
+        </div>
+      )}
+      {masterPage ? <Title name="Who sees what" hint="Tick what each person can open. It changes straight away." /> : <Title name={area.label} hint={area.hint} />}
       <Suspense fallback={<Skeleton className="h-64" />}>
-        {area.id === "home" && <HomeArea roles={roles} go={go} />}
+        {masterPage ? <Master onPreview={(who, a) => { setPreview({ who, areas: a }); navigate("/admin"); }} /> : <>
+        {area.id === "home" && <HomeArea open={areas.map((a) => a.id)} go={go} />}
         {area.id === "people" && <People />}
         {area.id === "campaigns" && <Campaigns />}
         {area.id === "ugc" && <Ugc />}
         {area.id === "tracking" && <Tracking />}
         {area.id === "payments" && <Payments />}
-        {area.id === "partners" && <PartnersArea isAdmin={isAdmin} />}
-        {area.id === "videos" && <Videos />}
-        {area.id === "team" && <TeamArea isAdmin={isAdmin} />}
+        {area.id === "partners" && <PartnersArea isAdmin={isMaster} />}
+        {area.id === "videos" && <Videos isMaster={isMaster} />}
+        {area.id === "team" && <TeamArea />}
+        </>}
       </Suspense>
 
       <div ref={moreRef} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
@@ -95,13 +114,15 @@ export default function Admin() {
           <Button key={a.id} variant="outline" className="min-h-11" onClick={() => go(a.id)}>{a.label}</Button>
         ))}</div>}
         <nav aria-label="Admin areas" className="flex p-1.5">
-          {bar.map((a) => <BarButton key={a.id} on={a.id === area.id} onClick={() => go(a.id)}>{a.label}</BarButton>)}
-          {rest.length > 0 && <BarButton on={more || rest.includes(area)} expanded={more} onClick={() => setMore((m) => !m)}>More</BarButton>}
+          {bar.map((a) => <BarButton key={a.id} on={!masterPage && a.id === area.id} onClick={() => go(a.id)}>{a.label}</BarButton>)}
+          {rest.length > 0 && <BarButton on={more || (!masterPage && rest.includes(area))} expanded={more} onClick={() => setMore((m) => !m)}>More</BarButton>}
         </nav>
       </div>
     </Frame>
   );
 }
+
+const Title = ({ name, hint }: { name: string; hint: string }) => <div><h1 className="text-xl font-extrabold">{name}</h1><p className="text-sm text-muted-foreground">{hint}</p></div>;
 
 const BarButton = ({ on, expanded, onClick, children }: { on: boolean; expanded?: boolean; onClick: () => void; children: ReactNode }) => (
   <button type="button" onClick={onClick} aria-current={on && expanded === undefined ? "page" : undefined}
@@ -155,14 +176,15 @@ function PartnersArea({ isAdmin }: { isAdmin: boolean }) {
   </div>;
 }
 
-function Videos() {
+function Videos({ isMaster }: { isMaster: boolean }) {
   const [view, setView] = useState<"films" | "rows" | "feeds" | "words" | "searches">("films");
   return <div className="space-y-3">
-    <SubTabs<"films" | "rows" | "feeds" | "words" | "searches"> value={view} onChange={setView} items={[["films", "Films"], ["rows", "Film rows"], ["feeds", "One learner's feed"], ["words", "Word dictionary"], ["searches", "Saved searches"]]} />
+    <SubTabs<"films" | "rows" | "feeds" | "words" | "searches"> value={view} onChange={setView} 
+      items={isMaster ? [["films", "Films"], ["rows", "Film rows"], ["feeds", "One learner's feed"], ["words", "Word dictionary"], ["searches", "Saved searches"]] : [["films", "Films"], ["rows", "Film rows"]]} />
     {(view === "films" || view === "rows") && <Films view={view} />}
-    {view === "feeds" && <CustomFeeds />}
-    {view === "words" && <Dictionary />}
-    {view === "searches" && <VideoCache />}
+    {isMaster && view === "feeds" && <CustomFeeds />}
+    {isMaster && view === "words" && <Dictionary />}
+    {isMaster && view === "searches" && <VideoCache />}
   </div>;
 }
 

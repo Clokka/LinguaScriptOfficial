@@ -1,22 +1,17 @@
-// Admin → Team: one-minute check-ins, meeting links, what each job can open, and logins.
-import { lazy, useCallback, useEffect, useState } from "react";
+// Admin → Team: one-minute check-ins and meeting links, for everyone on the team.
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { ADMIN_AREAS } from "@/lib/adminAreas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/premium";
-import { Card, day, isMissing, LoadError, Out, SetupStep, SubTabs } from "./kit";
+import { Card, day, isMissing, LoadError, Out, SetupStep } from "./kit";
 
-const TeamLogins = lazy(() => import("./TeamLogins"));
 interface CheckIn { id: string; author: string; done: string; next: string; stuck: string; created_at: string }
 const db = supabase as any;
 const MEETING = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("LinguaScript team meeting")
   + "&details=" + encodeURIComponent("1. What did we finish?\n2. What is next?\n3. Is anyone stuck?");
-const JOBS = [["admin", "Admin"], ["marketer", "Marketing or CRO"], ["engineer", "Engineer"]] as const;
-
-export default function TeamArea({ isAdmin }: { isAdmin: boolean }) {
-  const [view, setView] = useState<"checkins" | "logins">("checkins");
+export default function TeamArea() {
   return (
     <div className="space-y-3">
       <Card title="Meet and plan">
@@ -25,19 +20,10 @@ export default function TeamArea({ isAdmin }: { isAdmin: boolean }) {
           <Out href="https://app.asana.com">Asana</Out><Out href="https://miro.com/app/dashboard/">Miro</Out>
         </div>
       </Card>
-      {isAdmin && <SubTabs<"checkins" | "logins"> value={view} onChange={setView} items={[["checkins", "Check-ins"], ["logins", "Logins"]]} />}
-      {view === "logins" && isAdmin ? <><Jobs /><TeamLogins /></> : <CheckIns />}
+      <CheckIns />
     </div>
   );
 }
-
-const Jobs = () => (
-  <Card title="What each job can open">
-    <ul className="space-y-1 text-sm">{JOBS.map(([role, name]) => (
-      <li key={role}><b>{name}:</b> {role === "admin" ? "everything" : ADMIN_AREAS.filter((a) => (a.roles as readonly string[]).includes(role)).map((a) => a.label).join(", ")}</li>
-    ))}</ul>
-  </Card>
-);
 
 function CheckIns() {
   const [rows, setRows] = useState<CheckIn[] | null>(null);

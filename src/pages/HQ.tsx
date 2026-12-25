@@ -1,22 +1,19 @@
 // /hq — LinguaScript HQ: one place for the marketing team and AI engineers to
-// see and change the website. Lazy route behind a role check (admin,
-// marketer, engineer); visitors never download it.
+// see and change the website. Lazy route behind the "Landing pages" tick that
+// the master gives on /admin/admin; visitors never download it.
 //
 //   Today       what visitors see now + "Which page is the homepage?" box:
 //               type any address (/landing, /landing5…) and press Go live
 //   Go live     intro, page and video loading screens, history with roll back.
 //               Nothing changes until "OK, go live".
 //   Results     homepage test numbers (AdminExperiments)
-//   Partners    affiliates (admin + marketer only)
 //   Every design all labs, real pages, loaders
 //   Plans       marketing docs + notes for engineers
-//   Team        HQ logins (admin only)
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ExternalLink, Eye, Rocket, RotateCcw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useTeamAccess } from "@/hooks/useTeamAccess";
 import { PageLoading } from "@/components/PageLoading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,25 +28,19 @@ import { cleanHomePath } from "@/lib/site/homeRoutes";
 import { HOME_PICKS } from "@/lib/site/homepageChoices";
 import { HomepageBox } from "@/components/hq/HomepageBox";
 
-const TeamTools = lazy(() => import("@/components/partners/TeamTools"));
 const AdminExperiments = lazy(() => import("@/components/AdminExperiments").then((m) => ({ default: m.AdminExperiments })));
 const IntroLoader = lazy(() => import("@/components/landing/IntroLoader"));
 const FilmLoadingGate = lazy(() => import("@/components/FilmLoader").then((m) => ({ default: m.FilmLoadingGate })));
 const AnimationsFrame = lazy(() => import("@/components/hq/AnimationsFrame"));
-const TeamLogins = lazy(() => import("@/components/admin/TeamLogins"));
-const SchoolEnquiries = lazy(() => import("@/components/hq/SchoolEnquiries"));
 
-type Tab = "today" | "schools" | "animations" | "live" | "results" | "partners" | "library" | "docs" | "team";
+type Tab = "today" | "animations" | "live" | "results" | "library" | "docs";
 const TABS: [Tab, string, string][] = [
   ["today", "🏠 Today", "What visitors see right now. Choose the landing page in the box below."],
-  ["schools", "🏫 Schools", "School requests received from the website. Follow up and track your quotes."],
   ["animations", "🎬 Animations", "Build and pick the loading animations: the LinguaScript name intro, before a film, and the startup screen."],
   ["live", "🚀 Loading screens", "Pick the intro, page and video loading screens. Nothing changes until you press OK."],
   ["results", "📊 Results", "Which homepage gets more people to start. Wait for 1,000+ views per version before calling it."],
-  ["partners", "🤝 Partners", "Affiliates: clicks, sign-ups, sales and payouts."],
   ["library", "🧪 Every design", "Every landing page and design lab. Tap to open."],
   ["docs", "📚 Plans", "The marketing plans, and notes for engineers."],
-  ["team", "👥 Team", "Who has an HQ login. Give the marketing team and engineers their own."],
 ];
 
 const LOADER_LABS: [string, string, number][] = [
@@ -80,82 +71,35 @@ const DOCS: [string, string, string][] = [
   ["/brand/docs/growth-team.html", "Growth team blueprint", "Humans + AI agents, channels, tools"],
   ["/brand/docs/partner-programme.html", "Partner programme plan", "How partners, logins and payouts work"],
 ];
-const AUTH_WAIT_MS = 10_000;
-const ROLE_WAIT_MS = 12_000;
-
-/** Rejects if the promise hasn't settled in `ms` (a hung request would otherwise load forever). */
-export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error(`no answer from the server after ${Math.round(ms / 1000)} s`)), ms);
-    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
-  });
-}
-
 const DRIVE = "https://drive.google.com/drive/folders/1L7bFDi1OJJ6FE1xqjtH7sOkCK4mJbAE-";
 
 export default function HQ() {
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
-  const [roles, setRoles] = useState<string[] | null>(null);
+  const { status, member, master, areas, retry } = useTeamAccess();
   const [tab, setTab] = useState<Tab>(() => {
     const h = window.location.hash.slice(1) as Tab;
     return TABS.some(([k]) => k === h) ? h : "today";
   });
   useEffect(() => { try { history.replaceState(null, "", `#${tab}`); } catch { /* ignore */ } }, [tab]);
 
-  // Never spin forever: if the sign-in check or the role check fails or hangs,
-  // show the reason and a "Try again" button instead of the loading screen.
-  const [roleError, setRoleError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [authSlow, setAuthSlow] = useState(false);
-  useEffect(() => {
-    if (!loading) return;
-    const t = setTimeout(() => setAuthSlow(true), AUTH_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [loading]);
-
-  useEffect(() => {
-    if (!user) return;
-    let alive = true;
-    setRoleError(null);
-    setRoles(null);
-    withTimeout(
-      Promise.resolve(supabase.from("user_roles").select("role").eq("user_id", user.id)),
-      ROLE_WAIT_MS,
-    ).then(({ data, error }) => {
-      if (!alive) return;
-      if (error) { setRoleError(error.message); return; }
-      setRoles(((data as { role: string }[]) ?? []).map((r) => r.role));
-    }).catch((e: unknown) => {
-      if (alive) setRoleError(e instanceof Error ? e.message : String(e));
-    });
-    return () => { alive = false; };
-  }, [user, attempt]);
-
-  const isAdmin = !!roles?.includes("admin");
-  const isMarketer = !!roles?.includes("marketer");
-  const isTeam = isAdmin || isMarketer || !!roles?.includes("engineer");
-
-  if ((loading && authSlow) || roleError) {
+  if (status === "error") {
     return (
       <Shell onBack={() => navigate("/")}>
         <GlassCard className="p-8 text-center space-y-4">
           <h2 className="text-2xl font-black">HQ couldn't load</h2>
           <p className="text-muted-foreground">
-            {roleError
-              ? <>We couldn't check your team access: <span className="font-mono text-sm">{roleError}</span></>
-              : "Signing in is taking too long. Your connection may be slow, or the sign-in got stuck."}
+            We couldn't check your team login. Check your internet and try again.
           </p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button className="rounded-full" onClick={() => (roleError ? setAttempt((a) => a + 1) : window.location.reload())}>Try again</Button>
+            <Button className="rounded-full" onClick={retry}>Try again</Button>
             <Button variant="outline" className="rounded-full" onClick={() => navigate("/auth?redirect=/hq")}>Sign in again</Button>
           </div>
         </GlassCard>
       </Shell>
     );
   }
-  if (loading || (user && roles === null)) return <PageLoading />;
-  if (!user) {
+  if (status === "loading") return <PageLoading />;
+  if (status === "signed-out") {
     return (
       <Shell onBack={() => navigate("/")}>
         <GlassCard className="p-8 text-center space-y-4">
@@ -166,53 +110,43 @@ export default function HQ() {
       </Shell>
     );
   }
-  if (!isTeam) {
+  if (!master && !areas.includes("website")) {
     return (
       <Shell onBack={() => navigate("/")}>
         <GlassCard className="p-8 text-center space-y-3">
-          <h2 className="text-2xl font-black">HQ is for the LinguaScript team</h2>
-          <p className="text-muted-foreground">Ask an admin for a marketing or engineer login.</p>
-          {roles?.includes("partner") && <Button className="rounded-full" onClick={() => navigate("/partners")}>Go to your partner dashboard</Button>}
+          <h2 className="text-2xl font-black">This page is locked</h2>
+          <p className="text-muted-foreground">Rowan chooses who can change the landing pages.</p>
+          <Button className="rounded-full" onClick={() => navigate(member ? "/admin" : "/")}>{member ? "Go to the admin" : "Go to LinguaScript"}</Button>
         </GlassCard>
       </Shell>
     );
   }
 
-  const visible = TABS.filter(([k]) => (k === "partners" ? isAdmin || isMarketer : k === "team" ? isAdmin : true));
-  return <HQBody tab={tab} setTab={setTab} visible={visible} isAdmin={isAdmin} roleLabel={isAdmin ? "ADMIN" : isMarketer ? "MARKETING" : "ENGINEER"} />;
+  return <HQBody tab={tab} setTab={setTab} />;
 }
 
-function HQBody({ tab, setTab, visible, isAdmin, roleLabel }: {
-  tab: Tab; setTab: (t: Tab) => void; visible: [Tab, string, string][]; isAdmin: boolean; roleLabel: string;
-}) {
+function HQBody({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
   const navigate = useNavigate();
   const site = useSite();
-  const [days, setDays] = useState(30);
   const [pending, setPending] = useState<Pending | null>(null);
   return (
-    <Shell onBack={() => navigate("/admin")} badge={roleLabel} wide={tab === "animations"}>
+    <Shell onBack={() => navigate("/admin")} wide={tab === "animations"}>
       <nav className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" aria-label="HQ sections">
-        {visible.map(([k, l]) => (
+        {TABS.map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined}
             className={cn("whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition",
               tab === k ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>{l}</button>
         ))}
       </nav>
-      <p className="text-sm text-muted-foreground">{visible.find(([k]) => k === tab)?.[2]}</p>
+      <p className="text-sm text-muted-foreground">{TABS.find(([k]) => k === tab)?.[2]}</p>
 
       <Suspense fallback={<Skeleton className="h-64" />}>
         {tab === "today" && <Today site={site} go={setTab} setPending={setPending} />}
-        {tab === "schools" && <SchoolEnquiries />}
         {tab === "animations" && <AnimationsFrame site={site} />}
         {tab === "live" && <GoLive site={site} setPending={setPending} />}
         {tab === "results" && <GlassCard className="p-4"><AdminExperiments preferredKey={site.live?.home.mode === "test" ? site.live.home.key : undefined} /></GlassCard>}
-        {tab === "partners" && (
-          <TeamTools mode="team" isAdmin={isAdmin} days={days} setDays={setDays}
-            onOpen={(id) => navigate(`/partners?view=${encodeURIComponent(id)}`)} />
-        )}
         {tab === "library" && <Library />}
         {tab === "docs" && <Docs />}
-        {tab === "team" && isAdmin && <TeamLogins />}
       </Suspense>
       <PublishDialog pending={pending} onClose={() => setPending(null)} publish={site.publish} />
     </Shell>
@@ -264,7 +198,6 @@ function Today({ site, go, setPending }: { site: ReturnType<typeof useSite>; go:
           </dl>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button variant="default" size="sm" onClick={() => go("schools")}>School enquiries</Button>
           <a href="/?sitepreview=live" target="_blank" rel="noopener"
             className="inline-flex items-center gap-1 rounded-full border border-white/10 px-3 py-1.5 text-sm">See the live site <ExternalLink className="h-3.5 w-3.5" /></a>
         </div>
@@ -276,7 +209,6 @@ function Today({ site, go, setPending }: { site: ReturnType<typeof useSite>; go:
           ["results", "📊", "See what works", "Views, starts and sign-ups per homepage version."],
           ["library", "🧪", "Every design", "All 16 labs, the real pages and every loading screen."],
           ["docs", "📚", "Plans", "Marketing audit, flowcharts, growth team, partner plan."],
-          ["partners", "🤝", "Partners", "Affiliates and their numbers."],
         ] as [Tab, string, string, string][]).map(([k, i, t, d]) => (
           <button key={k} onClick={() => go(k)} className="text-left">
             <GlassCard className="h-full p-4 transition hover:-translate-y-0.5">
@@ -613,7 +545,7 @@ function Docs() {
           <li><b>Homepage</b>: HQ stores <code>{'{ mode: "path", path: "/landing" }'}</code>; <code>src/components/landing/LiveHome.tsx</code> renders that route from App.tsx's <code>APP_ROUTES</code> at “/” (unknown address → built-in test). New landing page = add a route in App.tsx, then type its address in HQ.</li>
           <li><b>Loaders</b>: intro = <code>IntroLoader.tsx</code>; page loader = <code>PageLoading.tsx</code> (reads <code>ls.site.pageLoader</code>).</li>
           <li><b>Rules</b>: AGENTS.md (speed: first-load bundle stays small; consent before trackers; one review ladder).</li>
-          <li><b>Roles</b>: admin · marketer · engineer (HQ) · partner (/partners). Admins give logins in Team.</li>
+          <li><b>Logins</b>: the master ticks what each person sees on <code>/admin/admin</code>. HQ = the "Landing pages" tick.</li>
         </ul>
       </GlassCard>
     </div>
