@@ -20,5 +20,22 @@ export function FunnelTracker() {
     const toSignup = /^\/(onboarding|auth|pricing)/.test(pathname);
     if (toSignup && !APP_PAGES.test(from)) track("cta_clicked", { from, to: pathname });
   }, [pathname]);
+
+  // chrome_store_clicked: any link to our Chrome Web Store page, on any page.
+  // PostHog can't run inside the store, so this is the last step we see until
+  // extension_connected fires back on the site.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.type === "auxclick" && e.button !== 1) return; // middle click opens a tab; right click doesn't
+      const link = (e.target as Element | null)?.closest?.('a[href*="chromewebstore.google.com"]');
+      if (link) track("chrome_store_clicked", { from: window.location.pathname });
+    };
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("auxclick", onClick, true);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("auxclick", onClick, true);
+    };
+  }, []);
   return null;
 }

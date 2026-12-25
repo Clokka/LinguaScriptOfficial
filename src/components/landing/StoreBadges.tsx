@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
  * Only verified listing URLs are clickable; phone store listings are pending.
  */
 export const STORE_LINKS = {
-  chrome: "https://chromewebstore.google.com/detail/linguascript-learn-langua/pdooaedahecfoajjgjkmfeejffipfjfe",
+  // utm_* reaches Google Analytics for the store page, so installs from our site can be told apart.
+  chrome: "https://chromewebstore.google.com/detail/linguascript-learn-langua/pdooaedahecfoajjgjkmfeejffipfjfe?utm_source=linguascript_site&utm_medium=website&utm_campaign=get_extension",
   ios: "", //    https://apps.apple.com/app/id...
   android: "", // https://play.google.com/store/apps/details?id=...
 } as const;

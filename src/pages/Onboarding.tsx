@@ -1,5 +1,5 @@
 import { trackAll } from "@/lib/experiments";
-import { track, setPerson } from "@/lib/analytics";
+import { languageProps, track, setPerson } from "@/lib/analytics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/i18n";
 import { UiLanguageSwitcher } from "@/components/UiLanguageSwitcher";
@@ -117,6 +117,22 @@ const Onboarding = () => {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  // Tell PostHog the languages as soon as they are picked, not after "Next":
+  // people who leave on this page are the ones we most need to understand.
+  const sentLanguages = useRef("");
+  useEffect(() => {
+    if (step !== 0 || !native || !target) return;
+    const props = languageProps({ native, learning: target, level });
+    const key = `${user?.id ?? "guest"}:${JSON.stringify(props)}`;
+    if (sentLanguages.current === key) return;
+    const wait = setTimeout(() => { // let quick changes of mind settle
+      sentLanguages.current = key;
+      track("onboarding_language_chosen", props);
+      if (user) setPerson(props); // guests get theirs after sign-in (LanguageContext)
+    }, 800);
+    return () => clearTimeout(wait);
+  }, [step, native, target, level, user]);
 
   // The intro video comes only from the verified list (TOUR_TRAINING_BY_LANG).
   // A language with no link has no video step at all.
