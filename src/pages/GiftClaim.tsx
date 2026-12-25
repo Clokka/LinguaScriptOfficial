@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { getPetById } from "@/lib/pets";
 import { usePet } from "@/contexts/PetContext";
-import { FreeChameleonGift } from "@/components/landing/FreeChameleonGift";
+import GiftJourney from "@/components/gift/GiftJourney";
 import { GiftUnboxScene, type GiftUnboxHandle } from "@/components/pets/GiftUnboxScene";
 
 type Status =
@@ -35,19 +35,11 @@ function isInstagramInAppBrowser(): boolean {
   return /Instagram|FBAN|FBAV/i.test(ua);
 }
 
-/** /gift = the free chameleon for everyone; /gift?token=… = a pet sent by a friend. */
+/** /gift = the free chameleon for everyone, then the demo, account, buddies and laptop link; /gift?token=… = a pet sent by a friend. */
 export default function GiftClaim() {
   const [params] = useSearchParams();
   if (params.get("token")) return <TokenGiftClaim />;
-  return (
-    <main className="relative flex min-h-[100dvh] justify-center overflow-hidden bg-[#1B6B4A] px-4 pt-6 text-white">
-      {/* the green hill from the Instagram story; its top sits under his feet */}
-      <div aria-hidden className="absolute left-1/2 w-[260vw] max-w-none -translate-x-1/2 rounded-[50%] bg-[#34C759]" style={{ top: "calc(108px + clamp(170px, min(100dvh - 405px, 100vw - 32px), 340px) * .66)", height: "260vh" }} />
-      <div className="relative flex w-full justify-center">
-        <FreeChameleonGift returnTo="/gift" festive />
-      </div>
-    </main>
-  );
+  return <GiftJourney start="present" />;
 }
 
 function TokenGiftClaim() {
