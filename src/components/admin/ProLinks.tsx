@@ -23,7 +23,7 @@ type RpcFn = (
   args?: Record<string, unknown>
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-export function AdminProGiftLinks() {
+export function ProLinks() {
   const [days, setDays] = useState("");
   const [note, setNote] = useState("");
   const [minting, setMinting] = useState(false);
@@ -82,10 +82,10 @@ export function AdminProGiftLinks() {
   };
 
   return (
-    <div className="glass-panel-strong p-6 mb-8 space-y-5">
+    <div className="admin-card p-4 space-y-5">
       <div className="flex items-center gap-2">
-        <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-          <Crown className="w-4 h-4 text-amber-400" />
+        <div className="w-9 h-9 rounded-lg bg-secondary flex items-center justify-center">
+          <Crown className="w-4 h-4 text-foreground" />
         </div>
         <div>
           <h2 className="text-lg font-semibold text-foreground">Pro gift links</h2>
@@ -108,7 +108,7 @@ export function AdminProGiftLinks() {
           onChange={(e) => setNote(e.target.value)}
           className="bg-secondary/50 border-border"
         />
-        <Button variant="hero" onClick={mint} disabled={minting} className="gap-2">
+        <Button variant="default" onClick={mint} disabled={minting} className="gap-2">
           {minting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           Create link
         </Button>
@@ -123,7 +123,7 @@ export function AdminProGiftLinks() {
       ) : (
         <div className="space-y-2 max-h-80 overflow-y-auto">
           {links.map((l) => (
-            <div key={l.id} className="glass-panel p-3 flex items-center gap-3">
+            <div key={l.id} className="admin-row p-3 flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-foreground truncate">
                   {l.days ? `${l.days} days of Pro` : "Lifetime Pro"}
@@ -138,7 +138,7 @@ export function AdminProGiftLinks() {
                   Redeemed
                 </span>
               ) : (
-                <Button variant="glass" size="sm" className="gap-1" onClick={() => copy(l.token)}>
+                <Button variant="outline" size="sm" className="gap-1" onClick={() => copy(l.token)}>
                   {copied === l.token ? (
                     <>
                       <Check className="w-3.5 h-3.5" /> Copied

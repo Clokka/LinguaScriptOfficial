@@ -30,7 +30,7 @@ interface LinkRow {
   expires_at: string;
 }
 
-export function AdminGiftLinks() {
+export function PetLinks() {
   const { toast } = useToast();
   const [petId, setPetId] = useState<string>(PETS[0]?.id ?? "hedgehog");
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -104,7 +104,7 @@ export function AdminGiftLinks() {
   };
 
   return (
-    <div className="mt-12">
+    <div className="">
       <h2 className="text-lg font-semibold text-foreground mb-2 flex items-center gap-2">
         <Gift className="w-5 h-5 text-primary" /> Gift Links
       </h2>
@@ -113,7 +113,7 @@ export function AdminGiftLinks() {
         recipient's pet arrives already wearing.
       </p>
 
-      <div className="glass-panel-strong p-5 space-y-4">
+      <div className="admin-card p-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Pet</label>
@@ -161,7 +161,7 @@ export function AdminGiftLinks() {
         </div>
 
         <Button
-          variant="hero"
+          variant="default"
           onClick={mint}
           disabled={minting}
           className="gap-2"
@@ -194,7 +194,7 @@ export function AdminGiftLinks() {
               return (
                 <div
                   key={row.id}
-                  className="glass-panel p-3 flex items-center gap-3"
+                  className="admin-row p-3 flex items-center gap-3"
                 >
                   <div className="text-xl">{pet?.emoji ?? "🎁"}</div>
                   <div className="min-w-0 flex-1">
@@ -216,7 +216,7 @@ export function AdminGiftLinks() {
                     </span>
                   ) : (
                     <Button
-                      variant="glass"
+                      variant="outline"
                       size="sm"
                       className="gap-1"
                       onClick={() => copyLink(row.token)}

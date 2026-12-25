@@ -207,6 +207,7 @@ const APP_ROUTES = (
                 <Route path="/english/exams" element={<EnglishExams />} />
                 <Route path="/zipf" element={<Navigate to="/frequent-words" replace />} />
                 <Route path="/admin" element={<Admin />} />
+                <Route path="/admin/admin" element={<Admin />} />
                 <Route path="/partners" element={<Partners />} />
                 <Route path="/hq" element={<HQ />} />
                 <Route path="/r/:code" element={<RefLink />} />

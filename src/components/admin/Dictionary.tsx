@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LANGUAGES } from "@/lib/languages";
 
-export function AdminDictionary() {
+export function Dictionary() {
   const [language, setLanguage] = useState("fr");
   const [target, setTarget] = useState("en");
   const [count, setCount] = useState<number | null>(null);
@@ -60,7 +60,7 @@ export function AdminDictionary() {
   };
 
   return (
-    <section className="glass-panel-strong rounded-2xl p-5 space-y-3">
+    <section className="admin-card p-4 space-y-3">
       <h2 className="text-lg font-bold">Word dictionary</h2>
       <p className="text-sm text-muted-foreground">
         Top 10,000 words per language, translated once. Taps and flashcards read it first.

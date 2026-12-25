@@ -18,7 +18,7 @@ const PLAN_KEYS: StripePlanKey[] = ["monthly", "yearly", "lifetime"];
 
 const EMPTY_PLAN = { priceId: "", label: "", priceDisplay: "", enabled: false };
 
-export function AdminPaymentLinks() {
+export function PaymentLink() {
   const { toast } = useToast();
   const [cfg, setCfg] = useState<StripeFallbackConfig | null>(null);
 
@@ -90,7 +90,7 @@ export function AdminPaymentLinks() {
   };
 
   return (
-    <div className="glass-panel-strong p-6 rounded-2xl mb-8">
+    <div className="admin-card p-4 rounded-xl">
       <div className="flex items-center gap-2 mb-1">
         <Link2 className="w-5 h-5 text-primary" />
         <h2 className="text-lg font-semibold text-foreground">One-Time Payment Links</h2>
@@ -167,7 +167,7 @@ export function AdminPaymentLinks() {
       </div>
 
       <div className="flex justify-end">
-        <Button variant="hero" onClick={generate} disabled={loading} className="gap-2">
+        <Button variant="default" onClick={generate} disabled={loading} className="gap-2">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
           Generate payment link
         </Button>

@@ -1,7 +1,7 @@
 // /partners — LinguaScript Partners + growth team workspace.
 //
 //   partner  → their own numbers only (partner_dashboard: totals, groups < 5 hidden)
-//   marketer → every partner's numbers (no learner data, no payouts)
+//   team     → (the "Partners" tick on /admin/admin) every partner's numbers (no learner data, no payouts)
 //   admin    → everything, plus add partners, team roles, approve and pay
 //
 // Lazy-loaded route: visitors never download it (AGENTS.md "Visitors never
@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Copy, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useTeamAccess } from "@/hooks/useTeamAccess";
 import { PageLoading } from "@/components/PageLoading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +53,7 @@ type Tab = (typeof PARTNER_TABS)[number][0] | "team";
 export default function Partners() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
+  const access = useTeamAccess();
   const [roles, setRoles] = useState<string[] | null>(null);
   const [tab, setTab] = useState<Tab>("home");
   // team: which partner (HQ → Partners opens /partners?view=<id>)
@@ -68,7 +70,7 @@ export default function Partners() {
   }, [user]);
 
   const isAdmin = !!roles?.includes("admin");
-  const isTeam = isAdmin || !!roles?.includes("marketer");
+  const isTeam = isAdmin || access.areas.includes("partners"); // the master's "Partners" tick
   const isPartner = !!roles?.includes("partner");
 
   useEffect(() => { if (roles && isTeam && !isPartner) setTab((t) => (t === "home" && !viewing ? "team" : t)); }, [roles, isTeam, isPartner, viewing]);
@@ -82,7 +84,7 @@ export default function Partners() {
   }, [roles, isPartner, viewing, days]);
   useEffect(() => { void load(); }, [load]);
 
-  if (loading || (user && roles === null)) return <PageLoading />;
+  if (loading || (user && (roles === null || access.status === "loading"))) return <PageLoading />;
 
   if (!user) {
     return (

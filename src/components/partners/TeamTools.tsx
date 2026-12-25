@@ -1,6 +1,6 @@
 // Growth-team tools inside /partners (lazy chunk: only team members load it).
 //   mode "team"   → every partner at a glance; admins also add partners,
-//                   give team logins, approve and pay.
+//                   approve and pay. Team logins: /admin/admin.
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Download } from "lucide-react";
@@ -125,7 +125,6 @@ function PayButton({ row, onDone }: { row: Row; onDone: () => void }) {
 
 function AdminForms({ onDone }: { onDone: () => void }) {
   const [p, setP] = useState({ email: "", code: "", name: "", rate: "25", months: "12", status: "active" });
-  const [t, setT] = useState({ email: "", role: "marketer" });
   const [busy, setBusy] = useState(false);
 
   const addPartner = async () => {
@@ -139,15 +138,9 @@ function AdminForms({ onDone }: { onDone: () => void }) {
     toast.success(`Partner saved. Their link: linguascript.co.uk/r/${p.code.trim().toLowerCase()}`);
     setP({ ...p, email: "", code: "", name: "" }); onDone();
   };
-  const setRole = async (grant: boolean) => {
-    setBusy(true);
-    const { error } = await rpc("admin_set_team_role", { _email: t.email.trim(), _role: t.role, _grant: grant });
-    setBusy(false);
-    if (error) toast.error(error.message); else { toast.success(grant ? "Login given" : "Login removed"); setT({ ...t, email: "" }); }
-  };
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4">
       <GlassCard className="p-4 space-y-2">
         <Eyebrow>Add or update a partner</Eyebrow>
         <p className="text-xs text-muted-foreground">They need a LinguaScript account first. Same email again = update.</p>
@@ -165,20 +158,6 @@ function AdminForms({ onDone }: { onDone: () => void }) {
           </select>
         </div>
         <Button className="w-full" disabled={busy || !p.email || !p.code} onClick={addPartner}>Save partner</Button>
-      </GlassCard>
-
-      <GlassCard className="p-4 space-y-2">
-        <Eyebrow>Team logins</Eyebrow>
-        <p className="text-xs text-muted-foreground">Marketing team = sees every partner, never payouts or learner data.</p>
-        <Input placeholder="Their account email" value={t.email} onChange={(e) => setT({ ...t, email: e.target.value })} />
-        <select className="w-full rounded-md bg-transparent border border-white/10 px-2 py-2 text-sm" value={t.role}
-          onChange={(e) => setT({ ...t, role: e.target.value })}>
-          <option value="marketer">Marketing team</option><option value="partner">Partner</option>
-        </select>
-        <div className="flex gap-2">
-          <Button className="flex-1" disabled={busy || !t.email} onClick={() => setRole(true)}>Give login</Button>
-          <Button className="flex-1" variant="outline" disabled={busy || !t.email} onClick={() => setRole(false)}>Remove</Button>
-        </div>
       </GlassCard>
     </div>
   );
