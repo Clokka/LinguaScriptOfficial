@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { getPetById } from "@/lib/pets";
 import { usePet } from "@/contexts/PetContext";
-import { FreeChameleonGift } from "@/components/landing/FreeChameleonGift";
+import GiftJourney from "@/components/gift/GiftJourney";
 import { GiftUnboxScene, type GiftUnboxHandle } from "@/components/pets/GiftUnboxScene";
 
 type Status =
@@ -35,15 +35,11 @@ function isInstagramInAppBrowser(): boolean {
   return /Instagram|FBAN|FBAV/i.test(ua);
 }
 
-/** /gift = the free chameleon for everyone; /gift?token=… = a pet sent by a friend. */
+/** /gift = the free chameleon for everyone, then the demo, account, buddies and laptop link; /gift?token=… = a pet sent by a friend. */
 export default function GiftClaim() {
   const [params] = useSearchParams();
   if (params.get("token")) return <TokenGiftClaim />;
-  return (
-    <main className="min-h-screen bg-[#08080B] text-white flex items-center justify-center px-4 py-12">
-      <FreeChameleonGift returnTo="/gift" />
-    </main>
-  );
+  return <GiftJourney start="present" />;
 }
 
 function TokenGiftClaim() {

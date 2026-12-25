@@ -75,7 +75,12 @@ export type AnalyticsEvent =
   | "a1_unit_completed"
   | "a1_test_finished"
   | "a1_words_known_updated"
-  | "a1_checklist_ticked";
+  | "a1_checklist_ticked"
+  | "gift_opened"
+  | "demo_step_completed"
+  | "demo_completed"
+  | "buddy_invited"
+  | "laptop_link_sent";
 
 type Props = Record<string, string | number | boolean | null | undefined>;
 

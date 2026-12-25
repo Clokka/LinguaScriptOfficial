@@ -134,7 +134,8 @@ const Auth = () => {
     const done = Boolean((prof as any)?.onboarded || (prof as any)?.cef_level)
       || (!!u.user && await applyGuestOnboarding(u.user.id));
     if (done) { try { localStorage.removeItem("ls.onboardingState.v1"); } catch { /* ignore */ } }
-    navigate(done ? next : "/onboarding", { replace: true });
+    // The present and the demo carry on where they stopped; onboarding comes after.
+    navigate(done || /^\/(gift|demo)\?/.test(next) ? next : "/onboarding", { replace: true });
   };
 
   // Back from Google's redirect login (signInWithGoogleRedirect): supabase-js has

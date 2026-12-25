@@ -5,6 +5,7 @@ import { GiftUnboxScene, type GiftUnboxHandle } from "@/components/pets/GiftUnbo
 import { claimFreeChameleon, rememberFreeChameleon } from "@/lib/freeChameleon";
 import { usePet } from "@/contexts/PetContext";
 import { useAuth } from "@/hooks/useAuth";
+import { track } from "@/lib/analytics";
 import { DECK } from "@/lib/deck-colors";
 import { MagneticButton } from "@/components/landing/MagneticButton";
 
@@ -24,7 +25,7 @@ const PET_GLB = "/pets/Chameleon_Animations.glb";
 type Phase = "closed" | "opening" | "opened" | "claimed";
 
 /** returnTo: the page this sits on; auth bounces back there to finish the claim. */
-export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod" }: { returnTo?: string }) => {
+export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod", festive = false, fromFriend = false, onNext }: { returnTo?: string; festive?: boolean; fromFriend?: boolean; onNext?: () => void }) => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { user, loading: authLoading } = useAuth();
@@ -72,6 +73,51 @@ export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod" }: { return
     setPhase("opening");
     sceneRef.current?.open?.();
   };
+
+  const keep = () => {
+    rememberFreeChameleon();
+    navigate(`/auth?next=${encodeURIComponent(`${returnTo}?claim=${PET_ID}`)}`);
+  };
+
+  // /gift, from Instagram (GiftJourney): same colours as the story, one button,
+  // and everything fits above the cookie box so the button is never hidden.
+  if (festive) {
+    const out = phase === "opened" || phase === "claimed";
+    const size = Math.max(170, Math.min(340, window.innerHeight - 405, window.innerWidth - 32));
+    const next = () => {
+      track("gift_opened", { signed_in: !!user, from_friend: fromFriend });
+      // Kept on this device; PetProvider puts him in the account at sign-in.
+      rememberFreeChameleon();
+      if (user) void claim();
+      onNext?.();
+    };
+    return (
+      <>
+        {/* the green hill from the story; its top sits under his feet */}
+        <div aria-hidden style={{ position: "absolute", left: "50%", top: 108 + size * 0.66, width: "260vw", height: "260vh", transform: "translateX(-50%)", borderRadius: "50%", background: "#34C759" }} />
+        <div className="in" style={{ alignItems: "center", gap: 0, paddingTop: 24 }}>
+          <h1 aria-live="polite">{out ? <>Meet your<br />chameleon</> : fromFriend ? <>A present<br />from a friend</> : <>A present<br />for you</>}</h1>
+          <div onClick={open} style={{ marginTop: 4, cursor: phase === "closed" ? "pointer" : "default", width: size, height: size }}>
+            <GiftUnboxScene
+              ref={sceneRef}
+              petGlb={PET_GLB}
+              size={size}
+              hideGround
+              calm
+              zoom={1.14}
+              petYaw={1.15}
+              flatPet="/pets/chameleon-side.png"
+              onReady={() => setSceneReady(true)}
+              onOpenComplete={() => setPhase((p) => (p === "opening" ? "opened" : p))}
+            />
+          </div>
+          {phase === "closed" && <button className="big white" disabled={!sceneReady} onClick={open}>{sceneReady ? "Open it" : "One second…"}</button>}
+          {out && <button className="big white" onClick={next}>Teach him 3 words</button>}
+          {error && <p role="alert" className="bad" style={{ marginTop: 14 }}>{error}</p>}
+        </div>
+      </>
+    );
+  }
 
   return (
     <div className="text-center">
@@ -129,10 +175,7 @@ export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod" }: { return
           >
             <p className="text-white/70">Create a free account to keep him.</p>
             <MagneticButton
-              onClick={() => {
-                rememberFreeChameleon();
-                navigate(`/auth?next=${encodeURIComponent(`${returnTo}?claim=${PET_ID}`)}`);
-              }}
+              onClick={keep}
               className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B]"
               style={{ backgroundColor: DECK.green }}
             >

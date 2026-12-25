@@ -1,0 +1,78 @@
+/* /gift and /demo. Same look as the Instagram stories. Every rule sits under .gj. */
+@font-face{font-family:NunitoGift;src:url(/fonts/nunito-900.woff2) format("woff2");font-weight:800 900;font-display:swap}
+@font-face{font-family:NunitoGift;src:url(/fonts/nunito-700.woff2) format("woff2");font-weight:400 700;font-display:swap}
+.gj{--ink:#12261A;--mint:#D9F5E1;--line:#A9DDB9;position:relative;min-height:100dvh;overflow:hidden;overflow:clip;color:var(--ink);background:var(--mint);font-family:NunitoGift,Nunito,"Noto Sans JP",system-ui,sans-serif;font-weight:700;font-size:18px;line-height:1.3}
+.gj *{box-sizing:border-box}
+.gj h1{margin:0;font-weight:900;font-size:clamp(2.1rem,10.5vw,2.8rem);line-height:1.06;letter-spacing:-.02em;text-align:center;text-wrap:balance}
+.gj p{margin:0;text-align:center}
+.gj .in{position:relative;display:flex;flex-direction:column;gap:clamp(10px,2vh,18px);width:100%;max-width:30rem;min-height:100dvh;margin:0 auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom) + var(--cookies,0px))}
+.gj .push{margin-top:auto!important}
+.gj .big{display:block;width:100%;min-height:62px;padding:12px 18px 14px;border:0;border-radius:32px;background:#34C759;color:#08080B;box-shadow:0 6px 0 #1E8A3C;font-weight:900;font-size:1.45rem;line-height:1.15;font-family:inherit;cursor:pointer;text-align:center;text-decoration:none;transition:transform .12s,box-shadow .12s}
+.gj .big:active{transform:translateY(5px);box-shadow:0 1px 0 #1E8A3C}
+.gj .in>.big.push{position:sticky;bottom:calc(20px + var(--cookies,0px));z-index:3}
+.gj .big.white{background:#fff;color:var(--ink);box-shadow:0 6px 0 #12482F}
+.gj .big:disabled{opacity:.65}
+.gj .plain{display:block;margin:0 auto;min-height:44px;padding:8px 16px;border:0;background:none;color:var(--ink);font-weight:800;font-size:1.05rem;line-height:1.2;font-family:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.gj button:focus-visible,.gj a:focus-visible,.gj input:focus-visible{outline:4px solid #08080B;outline-offset:2px}
+/* top bar */
+.gj .bar{position:relative;z-index:2;display:flex;align-items:center;gap:6px}
+.gj .bar button{flex:none;width:44px;height:44px;margin-right:4px;border:0;border-radius:50%;background:#fff;cursor:pointer;display:grid;place-items:center}
+.gj .bar i{flex:1;height:10px;border-radius:5px;background:#fff;transition:background .3s}
+.gj .bar.night i{background:rgba(255,255,255,.3)}
+.gj .bar i.on{background:#34C759}
+/* film */
+.gj .film{position:relative;margin:-76px -16px 0;height:clamp(196px,calc((100dvh - var(--cookies,0px)) * .45),430px);flex:none;overflow:hidden;border-radius:0 0 28px 28px;background:#1C2A5A}
+.gj .film>img.bg{width:100%;height:100%;object-fit:cover;object-position:50% 65%;display:block}
+.gj .film .pet{position:absolute;right:6%;bottom:43%;width:34%}
+.gj .film.high .pet{width:38%}
+.gj .film.high .pet{bottom:9%;right:auto;left:7%;transform:scaleX(-1)}
+.gj .sub{position:absolute;left:12px;right:12px;bottom:14px;text-align:center}
+.gj .sub>span{display:inline-block;padding:10px 16px 12px;border-radius:16px;background:#08080B;color:#fff;font-weight:900;font-size:clamp(1.15rem,5.4vw,1.5rem);line-height:1.6}
+.gj .sub button{margin:0 1px;padding:0 8px 2px;border:3px solid #FF8A00;border-radius:10px;background:none;color:#fff;font:inherit;cursor:pointer;box-shadow:0 0 0 3px rgba(255,138,0,.3)}
+.gj .sub b,.gj .sub button,.gj .sub i{white-space:nowrap;font-weight:900;font-style:normal}.gj .red-t{color:#FF6A60}.gj .orange-t{color:#FF9A1F}.gj .green-t{color:#3ED864}
+/* word tiles: the colour is always how well the word is known */
+.gj .tile{display:inline-block;padding:8px 16px 11px;border:0;border-radius:14px;background:#FF3B30;color:#fff;box-shadow:0 4px 0 #B3201A;font-weight:900;font-size:1.35rem;line-height:1.15;font-family:inherit;transition:background .35s,color .35s}
+.gj button.tile{min-height:52px;cursor:pointer}
+.gj button.tile:active{transform:translateY(3px)}
+.gj .tile.orange{background:#FF8A00;color:var(--ink);box-shadow:0 4px 0 #B65F00}
+.gj .tile.green{background:#34C759;color:var(--ink);box-shadow:0 4px 0 #1E8A3C}
+.gj .tile.lg{font-size:2rem;padding:12px 26px 16px;border-radius:20px}
+.gj .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
+.gj .slot{display:inline-block;min-width:92px;height:50px;border:3px dashed #8FCFA2;border-radius:14px}
+.gj .slot.next{border-color:#FF8A00;background:#fff}
+/* lists */
+.gj .langs{display:grid;gap:12px}
+.gj .langs button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:clamp(54px,9dvh,72px);padding:6px 22px 10px;border:0;border-radius:24px;background:#fff;box-shadow:0 5px 0 var(--line);color:var(--ink);font-weight:900;font-size:1.5rem;line-height:1.1;font-family:inherit;cursor:pointer}
+.gj .langs span{font-size:1.05rem;font-weight:800;color:#15803D}
+.gj .card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px 12px 12px;border-radius:20px;background:#fff;box-shadow:0 4px 0 var(--line);font-weight:900;font-size:1.3rem}
+.gj .saved{display:grid;gap:10px}
+.gj .saved .empty{min-height:62px;border:3px dashed #8FCFA2;border-radius:20px}
+.gj .pics{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.gj .pics button{padding:0;border:0;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 5px 0 var(--line);cursor:pointer;aspect-ratio:46/32;max-height:21dvh;width:100%}
+.gj .pics img{width:100%;height:100%;object-fit:cover;display:block}
+.gj .pics button.yes{outline:5px solid #FF8A00;outline-offset:0;box-shadow:none}
+.gj .hear{display:grid;place-items:center;width:104px;height:104px;margin:0 auto;border:0;border-radius:50%;background:#08080B;cursor:pointer}
+.gj .hear.sm{width:58px;height:58px;margin:0;background:#fff;box-shadow:0 4px 0 var(--line)}
+.gj .word{display:flex;justify-content:center;align-items:center;gap:16px}
+.gj .word strong{font-size:clamp(3rem,17vw,4.6rem);font-weight:900;line-height:1;letter-spacing:-.03em}
+.gj .means{font-size:clamp(2.2rem,12vw,3.2rem);font-weight:900;line-height:1;color:#15803D}
+.gj .say{min-height:1.4em;font-weight:800}
+.gj .feet{display:block;margin:0 auto;filter:drop-shadow(0 6px 0 rgba(0,0,0,.12))}
+/* account */
+.gj form{display:grid;gap:12px}
+.gj input{width:100%;height:58px;padding:0 18px;border:3px solid var(--line);border-radius:20px;background:#fff;color:var(--ink);font-weight:700;font-size:1.1rem;font-family:inherit}
+.gj input::placeholder{color:#4B6355}
+.gj .bad{padding:10px 14px;border-radius:16px;background:#fff;color:#B3201A;font-weight:800}
+.gj .small{font-size:.9rem}
+.gj .small a{color:inherit}
+/* buddies */
+@media(max-height:680px){.gj .in{gap:9px}.gj .card{padding:6px 16px 8px 8px}.gj .saved .empty{min-height:50px}.gj .hear{width:78px;height:78px}.gj .hear.sm{width:52px;height:52px}.gj .pics button{max-height:17dvh}.gj .box{padding:12px;gap:6px}}
+.gj .buddies{display:flex;justify-content:center;gap:10px}
+.gj .buddies button,.gj .buddies span{display:grid;place-items:center;width:min(16vw,62px);aspect-ratio:1;padding:0;border:3px dashed #C98A6B;border-radius:50%;background:none;color:#8A4B2E;font-weight:900;font-size:1.9rem;line-height:1;font-family:inherit}
+.gj .buddies button{border:0;background:#fff;color:#15803D;box-shadow:0 4px 0 #F0BFA6;cursor:pointer}
+.gj .buddies span.in5{border:0;background:#34C759;overflow:hidden}
+.gj .buddies span.sent{border-style:solid;background:#fff}
+.gj .buddies img{width:82%}
+.gj .box{display:grid;gap:10px;padding:18px;border-radius:28px;background:#fff;text-align:center}
+.gj .box h2{margin:0;font-weight:900;font-size:1.55rem;line-height:1.1}
+@media(prefers-reduced-motion:reduce){.gj *{transition:none!important}}

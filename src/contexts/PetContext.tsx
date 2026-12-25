@@ -102,7 +102,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
         const { error } = await claimFreeChameleon();
         if (!error) {
           setPetCollection((prev) => (prev.includes(DEFAULT_PET_ID) ? prev : [...prev, DEFAULT_PET_ID]));
-          if (!new URLSearchParams(window.location.search).has("claim")) {
+          if (!new URLSearchParams(window.location.search).has("claim") && !/^\/(gift|demo)$/.test(window.location.pathname)) {
             toast.success("Your free chameleon is in your account 🦎");
           }
         }
