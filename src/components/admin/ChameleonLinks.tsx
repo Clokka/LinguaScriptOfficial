@@ -44,7 +44,7 @@ type AnyFrom = {
  * Reusable Pro + chameleon giveaway links (unlimited claims per link),
  * plus the roster of every account that redeemed one.
  */
-export function AdminProChameleonGiveaway() {
+export function ChameleonLinks() {
   const [label, setLabel] = useState("");
   const [minting, setMinting] = useState(false);
   const [links, setLinks] = useState<LinkRow[]>([]);
@@ -111,7 +111,7 @@ export function AdminProChameleonGiveaway() {
   };
 
   return (
-    <div className="glass-panel-strong p-6 mb-8 space-y-5">
+    <div className="admin-card p-4 space-y-5">
       <div className="flex items-center gap-2">
         <div className="w-9 h-9 rounded-lg bg-success/15 border border-success/30 flex items-center justify-center">
           <Gift className="w-4 h-4 text-success" />
@@ -134,7 +134,7 @@ export function AdminProChameleonGiveaway() {
           onChange={(e) => setLabel(e.target.value)}
           className="bg-secondary/50 border-border"
         />
-        <Button variant="hero" onClick={mint} disabled={minting} className="gap-2">
+        <Button variant="default" onClick={mint} disabled={minting} className="gap-2">
           {minting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           Create link
         </Button>
@@ -151,7 +151,7 @@ export function AdminProChameleonGiveaway() {
           ) : (
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {links.map((l) => (
-                <div key={l.id} className="glass-panel p-3 flex items-center gap-3">
+                <div key={l.id} className="admin-row p-3 flex items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-foreground truncate">
                       {l.label ?? "Pro + chameleon giveaway"}
@@ -161,7 +161,7 @@ export function AdminProChameleonGiveaway() {
                       {PUBLIC_ORIGIN}/pro-chameleon?token={l.token}
                     </p>
                   </div>
-                  <Button variant="glass" size="sm" className="gap-1" onClick={() => copy(l.token)}>
+                  <Button variant="outline" size="sm" className="gap-1" onClick={() => copy(l.token)}>
                     {copied === l.token ? (
                       <>
                         <Check className="w-3.5 h-3.5" /> Copied
@@ -182,7 +182,7 @@ export function AdminProChameleonGiveaway() {
 
           <div className="pt-2 border-t border-border/50 space-y-2">
             <div className="flex items-center gap-2">
-              <Crown className="w-4 h-4 text-amber-400" />
+              <Crown className="w-4 h-4 text-foreground" />
               <h3 className="text-sm font-semibold text-foreground">
                 Claimed accounts ({claims.length})
               </h3>
@@ -194,7 +194,7 @@ export function AdminProChameleonGiveaway() {
                 {claims.map((c) => (
                   <div
                     key={`${c.user_id}-${c.claimed_at}`}
-                    className="flex items-center gap-3 text-sm glass-panel px-3 py-2"
+                    className="flex items-center gap-3 text-sm admin-row px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-foreground truncate">
@@ -207,7 +207,7 @@ export function AdminProChameleonGiveaway() {
                       </p>
                     </div>
                     {c.is_pro && (
-                      <span className="text-[10px] uppercase tracking-wide text-amber-400 bg-amber-500/10 rounded px-2 py-1">
+                      <span className="text-[10px] uppercase tracking-wide text-foreground bg-secondary rounded px-2 py-1">
                         Pro
                       </span>
                     )}

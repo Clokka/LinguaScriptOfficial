@@ -25,7 +25,7 @@ interface ProUser {
   pro_granted_at: string | null;
 }
 
-export function AdminProGrants() {
+export function GivePro() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchRow[]>([]);
@@ -98,17 +98,17 @@ export function AdminProGrants() {
   if (isAdmin === null) return null;
   if (isAdmin === false) {
     return (
-      <div className="glass-panel p-4 mb-8 flex items-center gap-2 text-sm text-muted-foreground">
+      <div className="admin-row p-4 flex items-center gap-2 text-sm text-muted-foreground">
         <ShieldCheck className="w-4 h-4" /> You're not signed in as an admin — Pro grants are hidden.
       </div>
     );
   }
 
   return (
-    <div className="glass-panel-strong p-6 mb-8 space-y-5">
+    <div className="admin-card p-4 space-y-5">
       <div className="flex items-center gap-2">
-        <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-          <Crown className="w-4 h-4 text-amber-400" />
+        <div className="w-9 h-9 rounded-lg bg-secondary flex items-center justify-center">
+          <Crown className="w-4 h-4 text-foreground" />
         </div>
         <div>
           <h2 className="text-lg font-semibold text-foreground">Pro grants</h2>
@@ -130,7 +130,7 @@ export function AdminProGrants() {
           onChange={(e) => setDays(e.target.value.replace(/[^0-9]/g, ""))}
           className="bg-secondary/50 border-border sm:w-44"
         />
-        <Button variant="hero" onClick={runSearch} disabled={searching} className="gap-2">
+        <Button variant="default" onClick={runSearch} disabled={searching} className="gap-2">
           {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />} Search
         </Button>
       </div>
@@ -139,13 +139,13 @@ export function AdminProGrants() {
         <div className="space-y-2">
           <p className="text-xs uppercase tracking-wider text-muted-foreground">Results</p>
           {results.map((r) => (
-            <div key={r.user_id} className="glass-panel p-3 flex items-center justify-between gap-3">
+            <div key={r.user_id} className="admin-row p-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm text-foreground truncate">
                   {r.display_name || r.username || r.email || r.user_id}
                 </p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {r.email} {r.is_pro && <span className="text-amber-400">· Pro ({r.pro_source})</span>}
+                  {r.email} {r.is_pro && <span className="text-foreground">· Pro ({r.pro_source})</span>}
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
@@ -154,7 +154,7 @@ export function AdminProGrants() {
                     <X className="w-4 h-4 mr-1" /> Revoke
                   </Button>
                 )}
-                <Button variant="hero" size="sm" onClick={() => grant(r.user_id)} disabled={busy === r.user_id} className="gap-1">
+                <Button variant="default" size="sm" onClick={() => grant(r.user_id)} disabled={busy === r.user_id} className="gap-1">
                   {busy === r.user_id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
                   {r.is_pro ? "Refresh" : "Grant Pro"}
                 </Button>
@@ -172,11 +172,11 @@ export function AdminProGrants() {
         <div className="space-y-1 max-h-72 overflow-y-auto">
           {proUsers.length === 0 && <p className="text-xs text-muted-foreground">No Pro users yet.</p>}
           {proUsers.map((u) => (
-            <div key={u.user_id} className="glass-panel p-2.5 flex items-center justify-between gap-3 text-sm">
+            <div key={u.user_id} className="admin-row p-2.5 flex items-center justify-between gap-3 text-sm">
               <div className="min-w-0">
                 <p className="text-foreground truncate">{u.display_name || u.username || u.email}</p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {u.email} · <span className="text-amber-400">{u.pro_source}</span>
+                  {u.email} · <span className="text-foreground">{u.pro_source}</span>
                   {u.pro_expires_at && ` · expires ${new Date(u.pro_expires_at).toLocaleDateString()}`}
                 </p>
               </div>

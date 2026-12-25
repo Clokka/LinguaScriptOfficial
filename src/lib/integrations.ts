@@ -31,10 +31,6 @@ export function getIntegrations(): Record<IntegrationKey, IntegrationConfig> {
   }
 }
 
-export function saveIntegrations(cfg: Record<IntegrationKey, IntegrationConfig>) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-}
-
 const loaded = new Set<string>();
 
 function loadWhenIdle(key: string, src: string) {

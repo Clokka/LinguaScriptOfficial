@@ -1,0 +1,22 @@
+/* The team admin's light look. Only while /admin is open (html.ls-admin), so
+   pop-up menus drawn outside the page are light too. */
+html.ls-admin {
+  --background: 140 24% 97%; --foreground: 150 23% 10%;
+  --card: 0 0% 100%; --card-foreground: 150 23% 10%; --popover: 0 0% 100%; --popover-foreground: 150 23% 10%;
+  --primary: 141 62% 31%; --primary-foreground: 0 0% 100%; --secondary: 140 24% 94%; --secondary-foreground: 150 23% 10%;
+  --muted: 140 16% 93%; --muted-foreground: 146 12% 34%; --accent: 140 40% 92%; --accent-foreground: 150 23% 10%;
+  --success: 141 62% 31%; --success-foreground: 0 0% 100%; --destructive: 3 70% 42%; --destructive-foreground: 0 0% 100%;
+  --border: 138 19% 85%; --input: 138 15% 78%; --ring: 141 62% 31%;
+  color-scheme: light;
+}
+html.ls-admin button { box-shadow: none; }
+.ls-admin .admin-card, .ls-admin .ls-glass { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 12px; box-shadow: none; backdrop-filter: none; }
+.ls-admin .ls-glass::after { display: none; }
+.ls-admin .admin-row { background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: 10px; }
+.ls-admin [class*="border-white"] { border-color: hsl(var(--border)); }
+.ls-admin [class*="bg-white/"] { background: hsl(var(--muted)); }
+.ls-admin .admin-select { min-height: 40px; border: 1px solid hsl(var(--input)); border-radius: 8px; background: hsl(var(--card)); padding: 0 8px; font-size: 14px; }
+.ls-admin .admin-table { width: 100%; font-size: 14px; }
+.ls-admin .admin-table th { text-align: left; font-weight: 700; color: hsl(var(--muted-foreground)); padding: 4px 10px 6px 0; border-bottom: 1px solid hsl(var(--border)); white-space: nowrap; }
+.ls-admin .admin-table td { padding: 7px 10px 7px 0; border-bottom: 1px solid hsl(var(--border)); }
+.ls-admin .admin-table tr:last-child td { border-bottom: 0; }

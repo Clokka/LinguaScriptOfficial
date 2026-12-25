@@ -47,22 +47,6 @@ export async function getStripeFallbackConfig(): Promise<StripeFallbackConfig> {
   return cfg;
 }
 
-export async function saveStripeFallbackConfig(cfg: StripeFallbackConfig): Promise<{ error?: string }> {
-  const rows = PLAN_KEYS.map((key, i) => ({
-    plan_key: key,
-    label: cfg[key].label,
-    price_display: cfg[key].priceDisplay,
-    price_id: cfg[key].priceId,
-    enabled: cfg[key].enabled,
-    sort_order: i + 1,
-    updated_at: new Date().toISOString(),
-  }));
-  const { error } = await (supabase as any)
-    .from("payment_plans")
-    .upsert(rows, { onConflict: "plan_key" });
-  return { error: error?.message };
-}
-
 export async function getEnabledFallbackPlans(): Promise<Array<{ key: StripePlanKey } & StripeFallbackPlan>> {
   const cfg = await getStripeFallbackConfig();
   return PLAN_KEYS

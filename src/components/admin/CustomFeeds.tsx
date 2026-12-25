@@ -30,7 +30,7 @@ const EXAMPLE_FORM = {
  * rails with exact search phrases (public.custom_feed_topics). Shown at the
  * top of that learner's Discover page by PersonalizedRails.
  */
-export function AdminCustomFeeds() {
+export function CustomFeeds() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchRow[]>([]);
@@ -134,10 +134,10 @@ export function AdminCustomFeeds() {
   if (!isAdmin) return null;
 
   return (
-    <div className="glass-panel-strong p-6 mb-8 space-y-5">
+    <div className="admin-card p-4 space-y-5">
       <div className="flex items-center gap-2">
-        <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
-          <Wand2 className="w-4 h-4 text-emerald-400" />
+        <div className="w-9 h-9 rounded-lg bg-secondary flex items-center justify-center">
+          <Wand2 className="w-4 h-4 text-primary" />
         </div>
         <div>
           <h2 className="text-lg font-semibold text-foreground">Custom feeds</h2>
@@ -155,7 +155,7 @@ export function AdminCustomFeeds() {
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void runSearch(); } }}
           className="bg-secondary/50 border-border"
         />
-        <Button variant="hero" onClick={runSearch} disabled={searching} className="gap-2">
+        <Button variant="default" onClick={runSearch} disabled={searching} className="gap-2">
           {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />} Search
         </Button>
       </div>
@@ -166,7 +166,7 @@ export function AdminCustomFeeds() {
             <button
               key={r.user_id}
               onClick={() => void choose(r)}
-              className="glass-panel p-3 w-full text-left hover:border-emerald-500/40 transition-colors"
+              className="admin-row p-3 w-full text-left hover:border-primary transition-colors"
             >
               <p className="text-sm text-foreground truncate">{r.display_name || r.username || r.email || r.user_id}</p>
               <p className="text-xs text-muted-foreground truncate">{r.email}</p>
@@ -187,7 +187,7 @@ export function AdminCustomFeeds() {
               <p className="text-xs text-muted-foreground">No custom topics yet. Their feed uses their onboarding interests.</p>
             )}
             {topics.map((t) => (
-              <div key={t.id} className="glass-panel p-3 flex items-start justify-between gap-3">
+              <div key={t.id} className="admin-row p-3 flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <p className="text-sm text-foreground">{t.emoji} {t.label}</p>
                   {Object.entries(t.queries || {}).map(([lang, qs]) => (
@@ -206,7 +206,7 @@ export function AdminCustomFeeds() {
             ))}
           </div>
 
-          <div className="glass-panel p-4 space-y-3">
+          <div className="admin-row p-4 space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-xs uppercase tracking-wider text-muted-foreground">Add a topic</p>
               <Button variant="ghost" size="sm" onClick={() => setForm(EXAMPLE_FORM)}>Use example</Button>
@@ -244,7 +244,7 @@ export function AdminCustomFeeds() {
               onChange={(e) => setForm({ ...form, fallback: e.target.value })}
               className="bg-secondary/50 border-border"
             />
-            <Button variant="hero" onClick={addTopic} disabled={saving} className="gap-2">
+            <Button variant="default" onClick={addTopic} disabled={saving} className="gap-2">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Add topic
             </Button>
           </div>

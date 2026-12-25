@@ -21,7 +21,7 @@ function ageLabel(iso: string) {
   return `${hrs}h ago`;
 }
 
-export function AdminVideoSearchCache() {
+export function VideoCache() {
   const [rows, setRows] = useState<CacheRow[] | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -43,7 +43,7 @@ export function AdminVideoSearchCache() {
   ).length;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5 space-y-4">
+    <section className="admin-card p-4 space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Video search cache</h2>
@@ -73,7 +73,7 @@ export function AdminVideoSearchCache() {
               <span className="truncate text-foreground">{r.query || r.cache_key}</span>
               <span className="shrink-0 text-muted-foreground">
                 {(r.language || "—").toUpperCase()} · {count} videos ·{" "}
-                <span className={fresh ? "text-emerald-400" : "text-amber-400"}>{ageLabel(r.updated_at)}</span>
+                <span className={fresh ? "text-primary" : "text-foreground"}>{ageLabel(r.updated_at)}</span>
               </span>
             </div>
           );
