@@ -1,0 +1,36 @@
+# Short links for social media bios and stories. They add the tags PostHog uses
+# to tell Instagram and TikTok apart. /ig/bingo = a link for one post or story:
+# any last word works. Capitals and a slash at the end are allowed too, because
+# people type these by hand.
+/ig /words?utm_source=ig&utm_medium=bio&utm_campaign=bio&utm_content=ig-bio 302
+/ig/ /words?utm_source=ig&utm_medium=bio&utm_campaign=bio&utm_content=ig-bio 302
+/ig/:post /words?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-:post 302
+/ig/:post/ /words?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-:post 302
+/IG /words?utm_source=ig&utm_medium=bio&utm_campaign=bio&utm_content=ig-bio 302
+/IG/ /words?utm_source=ig&utm_medium=bio&utm_campaign=bio&utm_content=ig-bio 302
+/IG/:post /words?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-:post 302
+/IG/:post/ /words?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-:post 302
+/Ig /words?utm_source=ig&utm_medium=bio&utm_campaign=bio&utm_content=ig-bio 302
+/Ig/ /words?utm_source=ig&utm_medium=bio&utm_campaign=bio&utm_content=ig-bio 302
+/Ig/:post /words?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-:post 302
+/Ig/:post/ /words?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-:post 302
+/tt /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/tt/ /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/tt/:post /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/tt/:post/ /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/TT /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/TT/ /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/TT/:post /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/TT/:post/ /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/Tt /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/Tt/ /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/Tt/:post /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/Tt/:post/ /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/tiktok /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/tiktok/ /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/tiktok/:post /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/tiktok/:post/ /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/TikTok /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/TikTok/ /words?utm_source=tiktok&utm_medium=bio&utm_campaign=bio&utm_content=tiktok-bio 302
+/TikTok/:post /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302
+/TikTok/:post/ /words?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-:post 302

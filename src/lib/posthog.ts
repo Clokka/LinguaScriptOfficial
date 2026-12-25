@@ -7,6 +7,20 @@
  */
 import type { PostHog } from "posthog-js";
 
+/**
+ * The utm_* tags on the address this visit started with (e.g. an Instagram bio
+ * link). Kept in memory only, never stored: if the visitor accepts cookies a few
+ * pages later, the tags are gone from the address bar and PostHog would miss them.
+ */
+export function utmTags(search: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  new URLSearchParams(search).forEach((v, k) => {
+    if (/^utm_(source|medium|campaign|content|term)$/.test(k) && v) out[k] = v.slice(0, 60);
+  });
+  return out;
+}
+const landingTags = typeof window === "undefined" ? {} : utmTags(window.location.search);
+
 let client: PostHog | null = null;
 let started = false;
 const queue: ((p: PostHog) => void)[] = [];
@@ -46,6 +60,8 @@ export function loadPosthog() {
         capture_pageview: "history_change",
         persistence: "localStorage+cookie",
       });
+      // Before the first event, so the first page view carries the tags too.
+      if (landingTags.utm_source) posthog.register(landingTags);
       posthog.opt_in_capturing();
       client = posthog;
       // Signed in before it loaded → identify first so queued events are theirs.
