@@ -40,8 +40,12 @@ export default function GiftClaim() {
   const [params] = useSearchParams();
   if (params.get("token")) return <TokenGiftClaim />;
   return (
-    <main className="min-h-screen bg-[#08080B] text-white flex items-center justify-center px-4 py-12">
-      <FreeChameleonGift returnTo="/gift" />
+    <main className="relative flex min-h-[100dvh] justify-center overflow-hidden bg-[#1B6B4A] px-4 pt-6 text-white">
+      {/* the green hill from the Instagram story; its top sits under his feet */}
+      <div aria-hidden className="absolute left-1/2 w-[260vw] max-w-none -translate-x-1/2 rounded-[50%] bg-[#34C759]" style={{ top: "calc(108px + clamp(170px, min(100dvh - 405px, 100vw - 32px), 340px) * .66)", height: "260vh" }} />
+      <div className="relative flex w-full justify-center">
+        <FreeChameleonGift returnTo="/gift" festive />
+      </div>
     </main>
   );
 }

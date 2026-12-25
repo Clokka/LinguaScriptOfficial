@@ -24,7 +24,7 @@ const PET_GLB = "/pets/Chameleon_Animations.glb";
 type Phase = "closed" | "opening" | "opened" | "claimed";
 
 /** returnTo: the page this sits on; auth bounces back there to finish the claim. */
-export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod" }: { returnTo?: string }) => {
+export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod", festive = false }: { returnTo?: string; festive?: boolean }) => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { user, loading: authLoading } = useAuth();
@@ -72,6 +72,61 @@ export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod" }: { return
     setPhase("opening");
     sceneRef.current?.open?.();
   };
+
+  const keep = () => {
+    rememberFreeChameleon();
+    navigate(`/auth?next=${encodeURIComponent(`${returnTo}?claim=${PET_ID}`)}`);
+  };
+
+  // /gift, from Instagram: same colours as the story, one button, and everything
+  // fits above the cookie box so the button is never hidden.
+  if (festive) {
+    const out = phase === "opened" || phase === "claimed";
+    const button = {
+      closed: { label: sceneReady ? "Open it" : "One second…", go: open, off: !sceneReady },
+      opening: null,
+      opened: user
+        ? { label: claiming ? "One second…" : "Keep him", go: claim, off: claiming }
+        : { label: "Keep him", go: keep, off: false },
+      claimed: { label: "See him", go: () => navigate("/profile"), off: false },
+    }[phase];
+    const size = Math.max(170, Math.min(340, window.innerHeight - 405, window.innerWidth - 32));
+    return (
+      <div className="flex w-full max-w-md flex-col items-center text-center" style={{ fontFamily: "NunitoGift, Nunito, system-ui, sans-serif" }}>
+        <style>{`@font-face{font-family:NunitoGift;src:url(/fonts/nunito-900.woff2) format("woff2");font-weight:800 900;font-display:swap}@font-face{font-family:NunitoGift;src:url(/fonts/nunito-700.woff2) format("woff2");font-weight:400 700;font-display:swap}`}</style>
+        <h1 className="text-[2.6rem] font-black leading-[1.05] tracking-tight" aria-live="polite">
+          {phase === "claimed" ? <>He’s yours!</> : out ? <>Meet your<br />chameleon</> : <>A present<br />for you</>}
+        </h1>
+        <div onClick={open} className="mt-1" style={{ cursor: phase === "closed" ? "pointer" : "default", width: size, height: size }}>
+          <GiftUnboxScene
+            ref={sceneRef}
+            petGlb={PET_GLB}
+            size={size}
+            hideGround
+            calm
+            zoom={1.14}
+            petYaw={1.15}
+            flatPet="/pets/chameleon-side.png"
+            onReady={() => setSceneReady(true)}
+            onOpenComplete={() => setPhase((p) => (p === "opening" ? "opened" : p))}
+          />
+        </div>
+        <div className="flex h-[104px] w-full flex-col items-center">
+          {button && (
+            <button
+              onClick={button.go}
+              disabled={button.off}
+              className="h-16 w-full max-w-xs rounded-full bg-white text-2xl font-black text-[#12261A] shadow-[0_6px_0_#12482F] transition-transform active:translate-y-1 active:shadow-none focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#FFD54A] disabled:opacity-70"
+            >
+              {button.label}
+            </button>
+          )}
+          {phase === "opened" && !user && <p className="mt-3 text-base font-bold text-[#08080B]">Free account. No card.</p>}
+        </div>
+        {error && <p role="alert" className="mt-2 rounded-2xl bg-white px-4 py-2 text-base font-bold text-[#B3201A]">{error}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="text-center">
@@ -129,10 +184,7 @@ export const FreeChameleonGift = ({ returnTo = "/thechameleonmethod" }: { return
           >
             <p className="text-white/70">Create a free account to keep him.</p>
             <MagneticButton
-              onClick={() => {
-                rememberFreeChameleon();
-                navigate(`/auth?next=${encodeURIComponent(`${returnTo}?claim=${PET_ID}`)}`);
-              }}
+              onClick={keep}
               className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B]"
               style={{ backgroundColor: DECK.green }}
             >

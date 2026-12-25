@@ -33,10 +33,18 @@ interface GiftUnboxSceneProps {
   size?: number;
   /** Hide the dark ground disc (it reads as a grey slab on light backgrounds). */
   hideGround?: boolean;
+  /** Bigger than 1 brings the camera closer. */
+  zoom?: number;
+  /** Turn the pet (radians) so you see his side, not only his face. */
+  petYaw?: number;
+  /** Stand still after the reveal instead of bouncing forever. */
+  calm?: boolean;
+  /** Picture shown on phones without 3D. */
+  flatPet?: string;
 }
 
 export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
-  ({ petGlb = DEFAULT_PET_GLB, accessories = [], showFlowers = false, onReady, onOpenComplete, size = 320, hideGround = false }, ref) => {
+  ({ petGlb = DEFAULT_PET_GLB, accessories = [], showFlowers = false, onReady, onOpenComplete, size = 320, hideGround = false, zoom = 1, petYaw = 0, calm = false, flatPet = "/logo.svg" }, ref) => {
     const hostRef = useRef<HTMLDivElement>(null);
     const openFnRef = useRef<() => void>(() => {});
     // No 3D on this device: a flat present that still opens, never a crashed page.
@@ -78,8 +86,8 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-      camera.position.set(0, 0.6, 3.6);
-      camera.lookAt(0, 0.1, 0);
+      camera.position.set(0, 0.6, 3.6 / zoom);
+      camera.lookAt(0, zoom > 1 ? -0.1 : 0.1, 0);
 
       scene.add(new THREE.HemisphereLight(0xffffff, 0x2b1e3a, 2.6));
       const key = new THREE.DirectionalLight(0xfff2d6, 2.6);
@@ -190,6 +198,7 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
         hedgehogModel = gltf.scene;
         normaliseAndCentre(hedgehogModel, 0.85);
         hedgehogModel.position.y = -0.55;
+        if (petYaw) hedgehogModel.position.x -= 0.08; // side view: keep his nose inside the picture
         hedgehogModel.visible = false; // hidden inside the box until reveal
         setOpacity(hedgehogModel, 0);
         scene.add(hedgehogModel);
@@ -350,7 +359,14 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
 
           play("Sit", false, () => {
             play("Clicked", false, () => {
-              play("Bounce", true);
+              const idle = hedgehogActions["Idle_A"];
+              if (!calm) play("Bounce", true);
+              else if (idle && mixerHedgehog) {
+                // Stand on all four feet and stay still.
+                mixerHedgehog.stopAllAction();
+                idle.reset().play();
+                idle.paused = true;
+              }
               onOpenCompleteRef.current?.();
             });
           });
@@ -387,7 +403,7 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
           presentModel.position.y = -0.55 + Math.sin(t * 1.6) * 0.02;
         }
         if (hedgehogModel && opened) {
-          hedgehogModel.rotation.y = Math.sin(t * 0.6) * 0.2;
+          hedgehogModel.rotation.y = petYaw + (calm ? 0 : Math.sin(t * 0.6) * 0.2);
         }
         renderer.render(scene, camera);
       };
@@ -401,7 +417,7 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
         renderer.domElement.remove();
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [size, accessoriesKey, petGlb, showFlowers, hideGround]);
+    }, [size, accessoriesKey, petGlb, showFlowers, hideGround, zoom, petYaw, calm]);
 
     return (
       <div
@@ -410,7 +426,7 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
         className="mx-auto flex items-center justify-center"
       >
         {flat === "closed" && <span style={{ fontSize: size * 0.45 }} aria-hidden>🎁</span>}
-        {flat === "open" && <img src="/logo.svg" alt="Your new pet" style={{ width: size * 0.6 }} />}
+        {flat === "open" && <img src={flatPet} alt="Your new pet" style={{ width: size * (flatPet === "/logo.svg" ? 0.6 : 0.95) }} />}
       </div>
     );
   }
