@@ -1,0 +1,29 @@
+name: Deploy the "We've moved" site to Cloudflare
+
+# moved-site/ → its own Worker (linguascript-moved) at moved.linguascript.co.uk.
+# Uses the same two secrets as deploy-cloudflare.yml.
+on:
+  push:
+    branches: [main]
+    paths: ["moved-site/**", ".github/workflows/deploy-moved-site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-moved-site
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.168.0"
+          workingDirectory: moved-site
+          command: deploy
