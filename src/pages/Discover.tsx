@@ -59,6 +59,9 @@ function Row({ title, sub, films, onOpen }: { title: ReactNode; sub?: string; fi
   const box = useRef<HTMLDivElement>(null), [ends, setEnds] = useState([true, false]);
   const look = useCallback(() => { const r = box.current; if (r) setEnds([r.scrollLeft < 8, r.scrollLeft + r.clientWidth > r.scrollWidth - 8]); }, []);
   useEffect(look, [look, films.length]);
+  // The order changes as answers arrive: always start from the best match.
+  const first = films[0]?.key;
+  useEffect(() => { const r = box.current; if (r) { r.scrollTo({ left: 0, behavior: "instant" }); look(); } }, [first, look]);
   if (!films.length) return null;
   const go = (n: number) => box.current?.scrollBy({ left: n * box.current.clientWidth * 0.8, behavior: "smooth" });
   return (
