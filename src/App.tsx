@@ -85,6 +85,7 @@ const CoverflowLanding = lazy(() => import("./pages/landing/CoverflowLanding"));
 const GapDemo = lazy(() => import("./pages/GapDemo"));
 const Demo = lazy(() => import("./pages/Demo"));
 const Browse = lazy(() => import("./pages/Browse"));
+const MyVideos = lazy(() => import("./pages/MyVideos"));
 const Discover = lazy(() => import("./pages/Discover"));
 const Auth = lazy(() => import("./pages/Auth"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -175,7 +176,8 @@ const APP_ROUTES = (
                 <Route path="/browse1" element={<Navigate to="/discover" replace />} />
                 <Route path="/browse2" element={<Navigate to="/discover" replace />} />
                 <Route path="/discover" element={<Discover />} />
-                <Route path="/my-videos" element={<Browse />} />
+                <Route path="/my-videos" element={<MyVideos />} />
+                <Route path="/my-videos/more" element={<Browse />} />
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/profile" element={<Profile />} />

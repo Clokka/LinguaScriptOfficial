@@ -876,6 +876,11 @@ const Watch = () => {
       events: {
         onReady: () => {
           registerPlayer(playerRef.current);
+          // "Carry on" from /my-videos: /watch/<id>?t=<seconds> starts where you stopped.
+          const from = Number(new URLSearchParams(window.location.search).get("t"));
+          if (!tourActive && from > 0 && Number.isFinite(from)) {
+            try { playerRef.current?.seekTo?.(from, true); } catch { /* noop */ }
+          }
           if (tourActive) {
             try { playerRef.current?.playVideo?.(); } catch { /* noop */ }
           }
