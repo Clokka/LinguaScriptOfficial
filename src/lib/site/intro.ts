@@ -15,6 +15,8 @@ export function introToPlay(): { intro: Intro; preview: boolean } | null {
   const cfg = preview ?? readCache()?.config ?? null;
   const intro = cfg?.intro ?? DEFAULT_SITE.intro;
   if (!intro || intro.loader === "none") return null;
+  // People tap through to /goal from an Instagram Story: show the question straight away.
+  if (!preview && /^\/goal\/?$/.test(window.location.pathname)) return null;
   if (preview || intro.when === "always") return { intro, preview: !!preview };
   try {
     if (intro.when === "first" ? localStorage.getItem(SEEN_EVER) : sessionStorage.getItem(SEEN_SESSION)) return null;
