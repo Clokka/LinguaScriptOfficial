@@ -80,7 +80,12 @@ export type AnalyticsEvent =
   | "demo_step_completed"
   | "demo_completed"
   | "buddy_invited"
-  | "laptop_link_sent";
+  | "laptop_link_sent"
+  | "film_opened"
+  | "film_saved"
+  | "film_hidden"
+  | "film_place_clicked"
+  | "film_taste_changed";
 
 type Props = Record<string, string | number | boolean | null | undefined>;
 

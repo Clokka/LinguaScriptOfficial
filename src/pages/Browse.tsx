@@ -60,7 +60,6 @@ import { DailyGoalTally } from "@/components/DailyGoalTally";
 import { ProLockDialog } from "@/components/ProLockDialog";
 import { useDailyWordGoal } from "@/hooks/useDailyWordGoal";
 import { bumpActivity, mergeActivityByDate } from "@/lib/activityLog";
-import StreamingHubHeader from "@/components/premium/StreamingHubHeader";
 
 const INTERESTS_BY_ID: Record<string, Interest> = Object.fromEntries(
   INTERESTS.map((i) => [i.id, i]),
@@ -534,7 +533,6 @@ const Browse = () => {
         </header>
 
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8">
-          {activeTab === "home" && <StreamingHubHeader />}
           {/* Show LinguaScript session if active */}
           {showLinguaScriptSession && linguaScriptStatus?.linguascriptsDueIds ? (
             <LinguaScriptSessionFlow
