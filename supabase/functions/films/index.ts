@@ -39,6 +39,9 @@ function best(results: Hit[], p: Pick, lang: string): Hit | null {
   }) ?? null;
 }
 
+type Provider = { provider_name: string };
+const names = (list?: Provider[]) => (list ?? []).map((x) => x.provider_name).slice(0, 4);
+
 async function find(key: string, p: Pick, lang: string, country: string) {
   const [native, english, year, kind, level] = p;
   let hit: Hit | null = null;
@@ -53,9 +56,7 @@ async function find(key: string, p: Pick, lang: string, country: string) {
   return {
     id: hit.id, kind, native, english, year, level,
     poster: hit.poster_path, backdrop: hit.backdrop_path ?? null,
-    free: [...(here?.free ?? []), ...(here?.ads ?? [])].map((x: { provider_name: string }) => x.provider_name).slice(0, 4),
-    watch: (here?.flatrate ?? []).map((x: { provider_name: string }) => x.provider_name).slice(0, 4),
-    watchLink: here?.link ?? null,
+    free: names(here?.free), watch: names(here?.flatrate), watchLink: here?.link ?? null,
   };
 }
 
