@@ -6,7 +6,11 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-13",
   "workers_dev": true,
-  "routes": [{ "pattern": "moved.linguascript.co.uk", "custom_domain": true }],
+  "routes": [
+    { "pattern": "moved.linguascript.co.uk", "custom_domain": true },
+    { "pattern": "linguascript.xyz", "custom_domain": true },
+    { "pattern": "www.linguascript.xyz", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
