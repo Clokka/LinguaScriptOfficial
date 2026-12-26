@@ -1,0 +1,43 @@
+/* /goal (Goal.tsx). Sits on top of discover.css. */
+.fh.gl{padding-bottom:40px;display:flex;flex-direction:column}
+.gl header{padding:18px 20px;font-weight:900;font-size:20px;width:100%;max-width:760px;margin:0 auto}
+.gl header a{display:inline-block;padding:8px 0}
+.gl main{width:100%;max-width:760px;margin:0 auto;padding:8px 20px 0}
+.gl h1{font-size:clamp(34px,8.6vw,58px);font-weight:900;line-height:1.05;text-wrap:balance;outline:0}
+.gl h2{font-size:26px;font-weight:900;line-height:1.1;margin-bottom:12px}
+.gl .stp{font-weight:900;color:#1B6B4A;margin-bottom:8px}
+.gl .sb{font-size:19px;margin-top:10px}
+.gl .opts{display:grid;gap:12px;margin-top:24px}
+.gl .opts.lang{grid-template-columns:1fr 1fr}
+.gl .opts button{background:#fff;border-radius:26px;padding:20px 22px;font-weight:900;font-size:21px;text-align:left;min-height:68px}
+.gl .opts.lang button{text-align:center;padding-inline:8px}
+@media(hover:hover){.gl .opts button:hover{background:#FFF3C9}}
+.gl .opts button:active{background:#FFD54A}
+.gl .back{margin-top:16px;font-weight:900;padding:12px 4px;text-decoration:underline;text-underline-offset:4px}
+.gl .cham{width:170px;height:auto;margin:auto auto 0;padding-top:24px;display:block}
+.gl .plan>section{margin-top:32px}
+.gl .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.gl .chips b{background:#fff;border-radius:99px;padding:6px 16px;font-weight:900}
+.gl .cd{background:#fff;border-radius:30px;padding:22px;list-style:none}
+.gl .gold{background:#FFD54A}
+.gl .line{font-size:clamp(25px,6.6vw,38px);font-weight:900;line-height:1.25;margin-bottom:4px}
+.gl .mins{display:flex;gap:8px;margin-bottom:12px}
+.gl .mins button{flex:1;background:#fff;border-radius:99px;min-height:48px;font-weight:900;font-size:16px;white-space:nowrap}
+.gl .mins button[aria-pressed=true]{background:#12261A;color:#fff}
+.gl .day{display:grid;gap:18px}
+.gl .day li{display:flex;gap:16px;align-items:center}
+.gl .day i{flex:none;width:44px;height:44px;border-radius:50%;background:#12261A;color:#fff;font:900 21px/42px NunitoHome;text-align:center}
+.gl .day b,.gl .steps b,.gl .use b{display:block;font-weight:900;font-size:20px;line-height:1.2}
+.gl .day span,.gl .steps span,.gl .use span{display:block;color:#3E5247;margin-top:3px}
+.gl .steps{display:grid;gap:20px}
+.gl .steps em{display:inline-block;font-style:normal;font-weight:900;font-size:15px;background:#FFF3C9;border-radius:99px;padding:3px 13px;margin-bottom:6px}
+.gl .sum{margin-top:12px;font-size:16px}
+.gl .use{display:grid;gap:12px}
+.gl .use>*{background:#fff;border-radius:26px;padding:18px 22px}
+.gl .use a b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+@media(min-width:760px){.gl .use{grid-template-columns:1fr 1fr}.gl .opts.g,.gl .opts.t{grid-template-columns:1fr 1fr}.gl .opts.lang{grid-template-columns:1fr 1fr 1fr}}
+.gl .end2{background:#FFF3C9;border-radius:34px;padding:28px 22px;text-align:center}
+.gl .end2 .go{display:block;margin-top:18px}
+.gl .foot{display:flex;gap:10px;margin-top:18px}
+.gl .foot .b2{flex:1;padding:16px 8px;font-size:17px}
+.gl .how{font-weight:900;margin-bottom:4px}

@@ -83,7 +83,7 @@ export default function Discover() {
   const q = useMemo(() => new URLSearchParams(window.location.search), []);
   const mine = (learningLanguage || "").toLowerCase();
   const [lang, setLang] = useState(() => { const l = q.get("lang"); return has(LANGS, l) ? l : has(LANGS, mine) ? mine : has(LANGS, read("lang", "")) ? read("lang", "fr") : "fr"; });
-  const [level, setLevel] = useKept<Level>("level", () => (has(LEVELS, read("level", "")) ? read<Level>("level", "i") : "i"));
+  const [level, setLevel] = useKept<Level>("level", () => has(LEVELS, q.get("level")) ? (q.get("level") as Level) : (has(LEVELS, read("level", "")) ? read<Level>("level", "i") : "i"));
   const [land, setLand] = useKept("land", () => { const c = read("land", ""), b = (navigator.language.split("-")[1] || "").toUpperCase(); return has(COUNTRIES, c) ? c : has(COUNTRIES, b) ? b : "GB"; });
   const [likes, setLikes] = useKept("likes", () => list("likes").filter((x) => has(LIKES, x)));
   const [saved, setSaved] = useKept("saved", () => list("saved"));
