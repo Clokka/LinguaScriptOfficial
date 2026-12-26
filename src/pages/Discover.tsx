@@ -1,7 +1,7 @@
 // /discover: find a film or series at your level, and where to watch it.
 // The list and levels are ours (public/brand/film-picks.json), covers and places come from the `films`
 // edge function (TMDB, JustWatch), and the order comes from src/lib/filmPicks.ts.
-// Pasted YouTube videos, the calendar and quick settings live at /my-videos.
+// Your own videos live at /my-videos; the calendar and quick settings at /my-videos/more.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,7 +10,7 @@ import { useTour } from "@/contexts/TourContext";
 import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { Seo } from "@/components/Seo";
-import { AppTabs } from "@/components/AppTabs";
+import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
 import { HomeworkCard } from "@/components/HomeworkCard";
 import { COUNTRIES, fits, FROM_HOBBY, LANGS, LEVELS, LIKES, onNow, rank, type Film, type Level, type Place, type Places } from "@/lib/filmPicks";
 import "./discover.css";
@@ -193,7 +193,7 @@ export default function Discover() {
 
   // Links that ask for a tab, and the guided tour, still open the page those live on.
   if (tour.active || new URLSearchParams(location.search).has("tab") || (location.state as { tab?: string } | null)?.tab)
-    return <Navigate to={`/my-videos${location.search}`} state={location.state} replace />;
+    return <Navigate to={`/my-videos/more${location.search}`} state={location.state} replace />;
 
   const signup = "/auth?mode=signup";
   const land_ = (id: string) => <select id={id} value={land} onChange={(e) => setLand(e.target.value)}>{Object.entries(COUNTRIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>;
@@ -206,10 +206,10 @@ export default function Discover() {
   return (
     <div className="fh">
       <Seo title="Films and series at your level" description="Pick a language and a level, and see which films and series to watch, and where." path="/discover" />
-      <header className="nav"><Link to="/" className="logo" translate="no">LinguaScript</Link>
+      <header className="nav"><Link to="/" className="logo" translate="no">LinguaScript</Link>{user && <FilmTopLinks />}
         <select aria-label="Language you’re learning" value={lang} translate="no" onChange={(e) => { touched.current = true; setLang(e.target.value); try { localStorage.setItem("ls.films.lang", JSON.stringify(e.target.value)); } catch { /* private window */ } setHero(""); setAll(false); track("film_taste_changed", { language: LANGS[e.target.value] }); }}>
           {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        {user ? <Link className="cta" to="/my-videos">My videos</Link> : <Link className="cta" to={signup}>Start free</Link>}
+        {!user && <Link className="cta" to={signup}>Start free</Link>}
       </header>
       <main>
         {h ? (
@@ -240,7 +240,7 @@ export default function Discover() {
         {all && (Object.keys(LEVELS) as Level[]).map((l) => <section key={l}><h3 className="lv">{LEVELS[l]}</h3><div className="grid">{fifty.filter((x) => x.l === l).map((x) => <Poster key={x.key} f={x} onOpen={open} />)}</div></section>)}
 
         {user
-          ? <section className="end"><div><h2>Your own videos</h2><p>Your YouTube videos, calendar and settings.</p></div><Link className="b2" to="/my-videos">My videos</Link></section>
+          ? <section className="end"><div><h2>Your own videos</h2><p>Carry on with a video, or add one from YouTube.</p></div><Link className="b2" to="/my-videos">My videos</Link></section>
           : <section className="end"><div><h2>Save the words you hear</h2><p>Free. They turn into flashcards.</p></div><Link className="b2" to={signup}>Start free</Link></section>}
         <p className="cr">Covers from TMDB. Where to watch from JustWatch.<br />LinguaScript isn’t endorsed or certified by TMDB.</p>
       </main>
@@ -257,7 +257,7 @@ export default function Discover() {
           <div className="bt"><button className="go" onClick={() => keep(f)}>{saved.includes(f.key) ? "Saved" : "Save"}</button><button className="b2" onClick={() => { setHero(f.key); setOpenKey(""); top(); }}>Show it big</button><button className="b3" onClick={() => { setHidden((x) => [...x.filter((y) => y !== f.key), f.key].slice(-60)); setSaved((s) => s.filter((x) => x !== f.key)); if (hero === f.key) setHero(""); track("film_hidden", about(f)); setOpenKey(""); }}>Not for me</button></div>
           <p className="q sm">Places from JustWatch. They can change.</p></div></>}
       </dialog>
-      {user && <AppTabs light />}
+      {user && <FilmTabs />}
     </div>
   );
 }

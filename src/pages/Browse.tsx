@@ -128,7 +128,8 @@ const Browse = () => {
   const tour = useTour();
   const { status: linguaScriptStatus, loading: statusLoading, refetch: refetchStatus } = useLinguaScriptStatus();
 
-  const initialTab: TabKey = "home";
+  // The front page is /my-videos (MyVideos.tsx). Outside the guided tour this page only shows the calendar and quick settings.
+  const initialTab: TabKey = tour.active ? "home" : new URLSearchParams(location.search).get("tab") === "settings" ? "settings" : "calendar";
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const dailyGoal = useDailyWordGoal(learningLanguage || undefined);
   const lsRemaining = linguaScriptStatus
@@ -466,7 +467,7 @@ const Browse = () => {
             <button
               key={key}
               data-tour={`nav-${key}`}
-              onClick={() => ROUTE_KEYS[key] ? navigate(ROUTE_KEYS[key]) : setActiveTab(key as TabKey)}
+              onClick={() => ROUTE_KEYS[key] ? navigate(ROUTE_KEYS[key]) : key === "home" && !tour.active ? navigate("/my-videos") : setActiveTab(key as TabKey)}
               className={cn(
                 "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
                 activeTab === key
@@ -507,7 +508,7 @@ const Browse = () => {
                   key={key}
                   aria-label={key}
                   data-tour={`nav-${key}`}
-                  onClick={() => ROUTE_KEYS[key] ? navigate(ROUTE_KEYS[key]) : setActiveTab(key as TabKey)}
+                  onClick={() => ROUTE_KEYS[key] ? navigate(ROUTE_KEYS[key]) : key === "home" && !tour.active ? navigate("/my-videos") : setActiveTab(key as TabKey)}
                   className={cn(
                     "p-2 rounded-lg transition-colors",
                     activeTab === key ? "bg-primary/15 text-primary" : "text-muted-foreground"
