@@ -142,3 +142,12 @@ in `src/lib/deck-colors.ts`, and the extension's `Deck.PALETTE` in
 `extension/ls-core.js`. If blue is meant to show up on web or in the
 extension too, that's real, scoped follow-up work — not a mystery, just not
 built yet.
+
+## "We've moved" page and the 10 flow pictures (26 Dec 2026)
+
+- `public/moved/index.html` → linguascript.co.uk/moved: a small static page (no
+  React, `noindex`) for visitors sent over from the old linguascript.xyz.
+- Flow pictures `public/moved/flow-*.jpg`: one flow each, made from the real pet
+  models in `public/pets`. Look: Nunito, mint `#D9F5E1`, cream `#FFF3C9`, peach
+  `#FFE3D3`, gold `#FFD54A`, a white road with a dotted green line. Red, orange
+  and green only colour words (and the chameleon showing a word's state).
