@@ -86,6 +86,7 @@ const GapDemo = lazy(() => import("./pages/GapDemo"));
 const Demo = lazy(() => import("./pages/Demo"));
 const Browse = lazy(() => import("./pages/Browse"));
 const MyVideos = lazy(() => import("./pages/MyVideos"));
+const GoalPage = lazy(() => import("./pages/Goal"));
 const Discover = lazy(() => import("./pages/Discover"));
 const Auth = lazy(() => import("./pages/Auth"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -176,6 +177,7 @@ const APP_ROUTES = (
                 <Route path="/browse1" element={<Navigate to="/discover" replace />} />
                 <Route path="/browse2" element={<Navigate to="/discover" replace />} />
                 <Route path="/discover" element={<Discover />} />
+                <Route path="/goal" element={<GoalPage />} />
                 <Route path="/my-videos" element={<MyVideos />} />
                 <Route path="/my-videos/more" element={<Browse />} />
                 <Route path="/auth" element={<Auth />} />

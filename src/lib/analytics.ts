@@ -81,6 +81,8 @@ export type AnalyticsEvent =
   | "demo_completed"
   | "buddy_invited"
   | "laptop_link_sent"
+  | "goal_plan_made"
+  | "goal_plan_shared"
   | "video_added"
   | "video_carry_on"
   | "film_opened"
