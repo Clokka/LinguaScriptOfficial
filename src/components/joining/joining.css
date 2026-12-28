@@ -1,0 +1,57 @@
+/* The new joining flows (Joining.tsx). Everything is under .jf. */
+@font-face{font-family:NunitoHome;src:url(/fonts/nunito-700.woff2);font-weight:200 800;font-display:swap}
+@font-face{font-family:NunitoHome;src:url(/fonts/nunito-900.woff2);font-weight:900;font-display:swap}
+.jf{color-scheme:light;--ink:#12261A;--soft:#3E5247;--g:#34C759;--r:#FF3B30;--o:#FF8A00;background:#D9F5E1;color:var(--ink);font:700 17px/1.4 NunitoHome,"Noto Sans JP",system-ui,sans-serif;min-height:100dvh;overflow-x:clip;text-align:left}
+.jf *{box-sizing:border-box;margin:0;min-width:0}
+.jf button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;touch-action:manipulation}
+.jf :focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.jf .s{display:flex;flex-direction:column;min-height:100dvh;max-width:440px;margin:0 auto;padding:12px 18px var(--cookies,0px)}
+.jf .top{display:flex;align-items:center;gap:12px;height:44px;flex:none}
+.jf .top button{width:44px;height:44px;border-radius:50%;background:#fff;flex:none;display:grid;place-items:center}
+.jf .top .skip{width:auto;padding:0 16px;border-radius:99px;font-weight:900}
+.jf .bar{flex:1;height:14px;border-radius:99px;background:#fff;overflow:hidden}.jf .bar i{display:block;height:100%;background:var(--g);border-radius:99px;transition:width .35s}
+.jf h1{font-weight:900;font-size:31px;line-height:1.1;margin-top:14px;text-wrap:balance}
+.jf .t{color:var(--soft);margin-top:8px;font-size:17px}
+.jf .go{display:block;width:100%;min-height:58px;border-radius:99px;background:var(--g);box-shadow:0 5px 0 #1E8A3C;font-weight:900;font-size:20px;flex:none}
+.jf .go:active{transform:translateY(3px);box-shadow:0 2px 0 #1E8A3C}.jf .go:disabled{background:#BFE6CA;box-shadow:0 5px 0 #A5D3B2;cursor:default}
+.jf .end{margin-top:auto;padding:14px 0 20px;display:grid;gap:10px;position:sticky;bottom:0;z-index:3;background:linear-gradient(#D9F5E100,#D9F5E1 16px)}
+.jf .own{width:100%;height:54px;border:4px solid var(--ink);border-radius:20px;padding:0 16px;font:inherit;font-weight:900;background:#fff;color:var(--ink)}
+.jf .lite{min-height:46px;font-weight:900;text-decoration:underline;text-underline-offset:4px}
+.jf .st{display:grid;gap:9px;margin-top:14px}
+.jf .w{background:#fff;border-radius:22px;padding:10px 17px 11px;width:100%;text-align:left}.jf .w b{display:block;font-weight:900;font-size:18px;line-height:1.2}.jf .w span{font-size:15px;color:var(--soft)}
+.jf .w[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--g)}
+.jf .row{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 14px}.jf .row span{font-size:17px}
+.jf .k{display:inline-block;border-radius:12px;padding:4px 12px 6px;font-weight:900;font-size:19px;line-height:1.25;background:#EAF7EE;color:var(--ink);transition:background .35s;white-space:nowrap}
+.jf .k.red{background:var(--r)}.jf .k.orange{background:var(--o)}.jf .k.green{background:var(--g)}
+.jf .pet{display:flex;align-items:center;justify-content:center;gap:0;position:relative;flex:none}.jf .pet.big{flex-direction:column}
+.jf .cham{order:-1;width:158px;height:179px;margin:-36px 0 -8px;flex:none;display:block;pointer-events:none}
+.jf .pet{cursor:pointer;touch-action:manipulation}
+.jf .gh{justify-content:space-between!important}.jf .gh .cham{order:2;width:128px;height:145px;margin:-20px -10px -24px 0}.jf .gh .t{min-height:48px}.jf .gh .t span{font-weight:900;font-size:18px;color:var(--ink)}.jf .gh .t small{display:block;font-size:14px}
+.jf .big .cham{order:1;width:262px;height:296px;margin:-60px 0 0}
+.jf .in .cham{animation:jfIn .65s linear}@keyframes jfIn{from{transform:translateX(-140px)}}
+.jf .say{background:#fff;border-radius:20px;padding:7px 17px 8px;font-weight:900;font-size:18px;line-height:1.2;text-align:center;min-height:50px;position:relative;z-index:1}.jf .pet:not(.big) .say{margin:26px 0 0 -4px}.jf .say small{display:block;font-size:14px;font-weight:700;color:var(--soft)}.jf .say:empty{visibility:hidden}
+.jf .film{position:relative;border-radius:26px;overflow:hidden;margin-top:14px;aspect-ratio:2/1;background:#F7C99B;flex:none}
+.jf .film>svg,.jf .film>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.jf .sub{position:absolute;left:10px;right:10px;bottom:10px;background:#0b0f0cdd;color:#fff;border-radius:16px;padding:9px 8px 11px;text-align:center;font-weight:900;font-size:21px;line-height:1.5}
+.jf .sub .x{color:#fff;font-weight:900;font-size:21px;padding:0 2px 2px;border-radius:9px;margin:0 1px;min-height:38px;transition:color .35s}
+.jf .sub .x.tap{padding:0 6px 2px;margin:0 3px;box-shadow:0 0 0 3px var(--o);animation:jfPulse 1.3s ease-in-out 3}@keyframes jfPulse{50%{box-shadow:0 0 0 3px var(--o),0 0 0 9px #ff8a0055}}
+.jf .sub .red{color:#FF6A61}.jf .sub .orange{color:#FF9F2E}.jf .sub .green{color:#45DB6B}
+.jf .mean{background:#fff;border-radius:24px;padding:14px 18px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px}.jf .mean b{font-weight:900;font-size:25px;line-height:1.15;display:block}.jf .mean span{color:var(--soft)}
+.jf .mean .go{width:auto;min-height:50px;padding:0 24px;font-size:18px}
+.jf .opts{display:grid;gap:10px;margin-top:14px}.jf .opts.two{grid-template-columns:1fr 1fr 1fr}.jf .opts button{background:#fff;border-radius:20px;min-height:56px;font-weight:900;font-size:18px;padding:8px}.jf .opts .no{opacity:.4}
+.jf .opts.two button{padding:12px 4px}.jf .opts svg{width:58px;height:58px;display:block;margin:0 auto 2px}
+.jf .line{min-height:66px;border-radius:24px;border:4px dashed #8FB39C;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:10px;margin-top:14px}
+.jf .chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px;min-height:50px}.jf .chips button{min-height:46px;font-size:20px}.jf .chips .no{opacity:.4}
+.jf .fly{position:fixed;z-index:9;pointer-events:none;margin:0}
+.jf input[type=range]{width:100%;height:46px;accent-color:var(--ink);margin-top:10px}.jf .ends{display:flex;justify-content:space-between;font-size:15px;color:var(--soft)}
+.jf .seg{display:flex;gap:6px;margin-top:12px}.jf .seg button{flex:1;min-height:44px;border-radius:99px;background:#fff;font-weight:900;font-size:15px}.jf .seg [aria-pressed=true]{background:var(--ink);color:#fff}
+.jf .lock{background:#12261A;color:#fff;border-radius:30px;padding:22px 16px 18px;margin-top:14px;text-align:center}.jf .lock .h{font-weight:900;font-size:50px;line-height:1}.jf .lock .n{background:#fff;color:var(--ink);border-radius:20px;padding:12px 16px;text-align:left;margin-top:16px;font-weight:900;font-size:19px;line-height:1.25}.jf .lock small{display:block;font-size:14px;color:var(--soft);font-weight:700}
+.jf .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.jf .nums button{background:#fff;border-radius:18px;min-height:56px;font-weight:900;font-size:21px}.jf .nums [aria-pressed=true]{background:var(--g)}
+.jf .fake{background:#fff;border-radius:99px;min-height:56px;display:grid;place-items:center;font-weight:900;font-size:18px;width:100%}
+@media(prefers-reduced-motion:reduce){.jf *,.jf *::before{animation:none!important;transition:none!important}}
+
+.jf .fly{position:fixed}
+.jf .read{display:block;font-size:15px;color:var(--soft)}
+.jf .langs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.jf .langs button{background:#fff;border-radius:22px;min-height:62px;font-weight:900;font-size:20px;text-align:left;padding:8px 18px}
+.jf .own[hidden]{display:none}

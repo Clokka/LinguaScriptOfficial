@@ -1,6 +1,6 @@
 import { trackAll } from "@/lib/experiments";
 import { languageProps, track, setPerson } from "@/lib/analytics";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/i18n";
 import { UiLanguageSwitcher } from "@/components/UiLanguageSwitcher";
 import { useNavigate } from "react-router-dom";
@@ -24,6 +24,9 @@ import { DEFAULT_WORD_GOAL, videoGoalForWords, wordGoalForVideos } from "@/lib/p
 import { INTERESTS } from "@/lib/interests";
 import { MODE_META, addLanguageProfile, type LearningMode } from "@/lib/languageProfiles";
 import { rememberGuestOnboarding, applyGuestOnboarding } from "@/lib/guestOnboarding";
+import { useJoiningFlow } from "@/components/joining/useJoiningFlow";
+
+const Joining = lazy(() => import("@/components/joining/Joining"));
 
 // "beginner" is a true zero-knowledge start — not a CEFR level, a signal
 // that nothing should be pre-marked as already known. See addLanguageProfile's
@@ -39,7 +42,7 @@ type Level = typeof LEVELS[number];
 // cleared the guided-demo step navigated straight to /watch/:id before the
 // "Continue" past it ever unlocked. Nobody ever saw them. What's left is the
 // four steps that either collect something real or teach by doing.
-const Onboarding = () => {
+const ClassicOnboarding = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { setLearningLanguage } = useLanguage();
@@ -173,7 +176,7 @@ const Onboarding = () => {
       const storedLevel = isTotalBeginner ? "a1" : (level as string);
       setLearningLanguage(target);
       const snapshot = { native, target, school, wordGoal, mode, level };
-      track("onboarding_step_completed", { step });
+      track("onboarding_step_completed", { step, flow: "old" });
       setStep((s) => s + 1);
       void (async () => {
         const { error } = await supabase.from("profiles").update({
@@ -203,7 +206,7 @@ const Onboarding = () => {
       void supabase.from("profiles").update({ interests } as any).eq("user_id", user.id);
     }
     if (step < totalSteps - 1) {
-      track("onboarding_step_completed", { step });
+      track("onboarding_step_completed", { step, flow: "old" });
       setStep((s) => s + 1);
     } else {
       setSaving(true);
@@ -214,11 +217,11 @@ const Onboarding = () => {
           interests,
         } as any).eq("user_id", user.id);
         trackAll("signup", { interest: String(interests?.[0] ?? "none"), goal: String(goal || "none") });
-        track("onboarding_completed", { interest: String(interests?.[0] ?? "none"), interests_count: interests?.length ?? 0, goal: String(goal || "none") });
+        track("onboarding_completed", { flow: "old", interest: String(interests?.[0] ?? "none"), interests_count: interests?.length ?? 0, goal: String(goal || "none") });
         setPerson({ interest: String(interests?.[0] ?? "none"), goal: String(goal || "none") });
       } else {
         rememberGuest();
-        track("onboarding_completed", { guest: true, interest: String(interests?.[0] ?? "none"), goal: String(goal || "none") });
+        track("onboarding_completed", { flow: "old", guest: true, interest: String(interests?.[0] ?? "none"), goal: String(goal || "none") });
       }
       try { localStorage.removeItem(ONBOARDING_KEY); } catch { /* ignore */ }
       playDing("success");
@@ -512,6 +515,7 @@ const Onboarding = () => {
                     } else {
                       rememberGuest();
                     }
+                    track("onboarding_completed", { flow: "old", guest: !user, next: "video" });
                     setDualClicked(true);
                     startTour({ trainingFilmId: film.id });
                     navigate(`/watch/${film.id}`);
@@ -677,6 +681,24 @@ const LearningLanguageSelect = ({
         );
       })}
     </div>
+  );
+};
+
+/** /onboarding: the usual one, or a new flow when PostHog says so (useJoiningFlow.ts). */
+const Onboarding = () => {
+  const flow = useJoiningFlow();
+  const [other, setOther] = useState(false);
+  const blank = <div className="min-h-screen bg-[#D9F5E1]" />;
+  if (!flow) return blank;
+  if (flow === "old" || other) return <ClassicOnboarding />;
+  return (
+    <Suspense fallback={blank}>
+      <Joining flow={flow} onOther={(target) => {
+        // No words for this language yet: the usual onboarding, with their language already picked.
+        try { localStorage.setItem("ls.onboardingState.v1", JSON.stringify({ target })); } catch { /* ignore */ }
+        setOther(true);
+      }} />
+    </Suspense>
   );
 };
 
