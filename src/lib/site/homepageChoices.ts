@@ -1,17 +1,11 @@
 /** Shared choices for HQ and the safe, non-random homepage fallback. */
 export const DEFAULT_HOME_PATH = "/landing6";
+/** Shown as choices in HQ. The older pages still open at their own address (old links keep working);
+ * pictures of them are in Google Drive. Type any address in HQ to use one. */
 export const HOME_PICKS: [string, string][] = [
-  ["/landing7", "Minimal: one promise, one button"],
-  ["/landing6", "Films you'll understand (fan)"],
-  ["/landing5", "Chameleon Method"],
-  ["/landing", "Tap-a-word demo"],
-  ["/landingpage2", "Product walkthrough"],
-  ["/landingpage3", "3D chameleon"],
   ["/landingpage4", "Semantic dark"],
-  ["/landing-gold", "Black & gold"],
-  ["/landing-glass", "Liquid glass"],
-  ["/landing-split", "Black / white split"],
-  ["/landing-clear", "Clear page"],
+  ["/landing6", "Films you'll understand (fan)"],
+  ["/landing7", "Minimal: one promise, one button"],
 ];
 
 export const LEGACY_HOME_PATHS: Record<string, string> = {

@@ -517,7 +517,7 @@ addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)
   if(d.lsHQ==='done')toast(d.text||'Done')});
 if(parent!==window)try{parent.postMessage({lsHQ:'ready'},location.origin)}catch{}
 /* HQ "Animations" tab opens ?animations=1: only the loading-screen workspaces, no page builder (pages are chosen by address in HQ → Today). */
-const ANIM_ONLY=/[?&]animations=1/.test(location.search);
+const ANIM_ONLY=true; // the old design library moved to Google Drive (28 Dec 2026)
 if(ANIM_ONLY){['builder','gallery','plan'].forEach(t=>{delete WORKSPACES[t];const b=document.querySelector('[data-tab="'+t+'"]');if(b)b.remove()});
   document.querySelectorAll('.tabs .nav-label').forEach(l=>{if(!/Loading/.test(l.textContent))l.remove()});
   const st=document.createElement('style');st.textContent='#hqbar,#gmLive{display:none!important}';document.head.appendChild(st)}

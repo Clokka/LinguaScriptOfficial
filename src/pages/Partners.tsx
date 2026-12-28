@@ -265,9 +265,6 @@ function PartnerView({ tab, dash, days, setDays, reload, isTeam, isAdmin }: {
             <GlassCard className="ls-press flex items-center justify-between gap-3 p-5"><div><Eyebrow>Homepage version</Eyebrow><p className="mt-1 font-bold">{l}</p></div><ExternalLink className="h-4 w-4 text-muted-foreground" /></GlassCard>
           </a>
         ))}
-        <a href="/brand/site-studio.html" target="_blank" rel="noreferrer" className="md:col-span-2">
-          <GlassCard accent="green" className="ls-press flex items-center justify-between gap-3 p-5"><div><Eyebrow>Design lab</Eyebrow><p className="mt-1 font-bold">Site Studio: every design we're testing</p></div><ExternalLink className="h-4 w-4 text-muted-foreground" /></GlassCard>
-        </a>
       </div>
     );
   }

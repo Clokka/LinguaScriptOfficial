@@ -7,8 +7,7 @@
 //   Go live     intro, page and video loading screens, history with roll back.
 //               Nothing changes until "OK, go live".
 //   Results     homepage test numbers (AdminExperiments)
-//   Every design all labs, real pages, loaders
-//   Plans       marketing docs + notes for engineers
+//   Files       link to Google Drive (old designs, plans) + notes for engineers
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -33,14 +32,13 @@ const IntroLoader = lazy(() => import("@/components/landing/IntroLoader"));
 const FilmLoadingGate = lazy(() => import("@/components/FilmLoader").then((m) => ({ default: m.FilmLoadingGate })));
 const AnimationsFrame = lazy(() => import("@/components/hq/AnimationsFrame"));
 
-type Tab = "today" | "animations" | "live" | "results" | "library" | "docs";
+type Tab = "today" | "animations" | "live" | "results" | "docs";
 const TABS: [Tab, string, string][] = [
   ["today", "🏠 Today", "What visitors see right now. Choose the landing page in the box below."],
   ["animations", "🎬 Animations", "Build and pick the loading animations: the LinguaScript name intro, before a film, and the startup screen."],
   ["live", "🚀 Loading screens", "Pick the intro, page and video loading screens. Nothing changes until you press OK."],
   ["results", "📊 Results", "Which homepage gets more people to start. Wait for 1,000+ views per version before calling it."],
-  ["library", "🧪 Every design", "Every landing page and design lab. Tap to open."],
-  ["docs", "📚 Plans", "The marketing plans, and notes for engineers."],
+  ["docs", "📚 Files", "Old designs and marketing plans are in Google Drive. Notes for engineers are below."],
 ];
 
 const LOADER_LABS: [string, string, number][] = [
@@ -48,30 +46,8 @@ const LOADER_LABS: [string, string, number][] = [
   ["loading-motion", "Loading → playing motion", 30],
   ["loading-experiences", "Loading experiences", 12],
 ];
-const LABS: [string, string, number, string][] = [
-  ["design-lab", "Design Lab", 120, "Homepage templates: 10 colour themes × 12 layouts"],
-  ["streaming-home", "Streaming Home", 108, "Streaming homepages with YouTube as the hub"],
-  ["landing-demo", "Tap-a-Word Landing", 36, "Phone versions of the tap-a-word demo"],
-  ["frequency-decks", "Frequency Decks", 44, "Top 50 → Top 3,000 deck section"],
-  ["progress-page", "Progress Page", 30, "Comprehension 60% → 80%, rewatch gains"],
-  ["app-screens", "App Screens", 72, "Onboarding, home, player, decks, gold, profile"],
-  ["settings-profile", "Profile & Settings", 41, "Profile and settings, incl. social ideas"],
-  ["glass-lab", "Glass Lab", 20, "Liquid glass, glassmorphism, morph motion"],
-  ["style-atlas", "Style Atlas", 31, "28 visual + motion styles with search words"],
-  ["motion-1", "Motion · Text & Cards", 30, "Text and card animations"],
-  ["motion-2", "Motion · Video & Buttons", 33, "Hero, video and button animations"],
-  ["motion-3", "Motion · Transitions", 41, "Transitions, backgrounds, easing"],
-  ["loading-experiences", "Loading Experiences", 12, "Complete 10–30 s subtitle-wait experiences"],
-  ["loading-screens", "Loading Screens", 100, "20 animations × 5 frame styles"],
-  ["loading-motion", "Loading Motion", 30, "Loading-to-playing motion graphics"],
-];
-const DOCS: [string, string, string][] = [
-  ["/brand/docs/marketing-audit.html", "Marketing audit", "SEO, buyer's journey page map, personas, funnel, email, 90-day plan"],
-  ["/brand/docs/marketing-flowcharts.html", "Marketing flowcharts", "13 flowcharts: funnel, journey, emails, proof loop"],
-  ["/brand/docs/growth-team.html", "Growth team blueprint", "Humans + AI agents, channels, tools"],
-  ["/brand/docs/partner-programme.html", "Partner programme plan", "How partners, logins and payouts work"],
-];
-const DRIVE = "https://drive.google.com/drive/folders/1L7bFDi1OJJ6FE1xqjtH7sOkCK4mJbAE-";
+// Old landing pages, design ideas and marketing plans live here, not on the website (28 Dec 2026).
+const DRIVE = "https://drive.google.com/drive/folders/1nZSq5506QVmSbzevkGfIkbhXgyUXfszk";
 
 export default function HQ() {
   const navigate = useNavigate();
@@ -145,7 +121,6 @@ function HQBody({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
         {tab === "animations" && <AnimationsFrame site={site} />}
         {tab === "live" && <GoLive site={site} setPending={setPending} />}
         {tab === "results" && <GlassCard className="p-4"><AdminExperiments preferredKey={site.live?.home.mode === "test" ? site.live.home.key : undefined} /></GlassCard>}
-        {tab === "library" && <Library />}
         {tab === "docs" && <Docs />}
       </Suspense>
       <PublishDialog pending={pending} onClose={() => setPending(null)} publish={site.publish} />
@@ -207,8 +182,7 @@ function Today({ site, go, setPending }: { site: ReturnType<typeof useSite>; go:
           ["animations", "🎬", "Animations", "Build the name intro, the screen before a film and the startup screen."],
           ["live", "🚀", "Loading screens", "Intro, page and video loading screens. Preview first."],
           ["results", "📊", "See what works", "Views, starts and sign-ups per homepage version."],
-          ["library", "🧪", "Every design", "All 16 labs, the real pages and every loading screen."],
-          ["docs", "📚", "Plans", "Marketing audit, flowcharts, growth team, partner plan."],
+          ["docs", "📚", "Files", "Old designs and marketing plans, in Google Drive."],
         ] as [Tab, string, string, string][]).map(([k, i, t, d]) => (
           <button key={k} onClick={() => go(k)} className="text-left">
             <GlassCard className="h-full p-4 transition hover:-translate-y-0.5">
@@ -496,46 +470,13 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-/* ───────────── Every design ───────────── */
-function Library() {
-  return (
-    <div className="grid gap-4">
-      <Eyebrow>Landing pages ({HOME_PICKS.length})</Eyebrow>
-      <p className="text-sm text-muted-foreground">To make one the homepage, type its address in the box on the <b>Today</b> tab.</p>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {HOME_PICKS.map(([path, n]) => (
-          <a key={path} href={path} target="_blank" rel="noopener"><GlassCard className="p-3 text-sm hover:-translate-y-0.5 transition"><b>{n} ↗</b><p className="font-mono text-xs text-muted-foreground">{path}</p></GlassCard></a>
-        ))}
-      </div>
-      <Eyebrow>Design labs ({LABS.length})</Eyebrow>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {LABS.map(([k, n, c, d]) => (
-          <a key={k} href={`/brand/${k}.html`} target="_blank" rel="noopener">
-            <GlassCard className="p-3 hover:-translate-y-0.5 transition">
-              <p className="font-semibold">{n}{c ? <span className="ml-2 font-mono text-xs text-muted-foreground">{c}</span> : null} ↗</p>
-              <p className="text-xs text-muted-foreground">{d}</p>
-            </GlassCard>
-          </a>
-        ))}
-      </div>
-      <Eyebrow>Intro loaders (4 decoding + 142 designs)</Eyebrow>
-      <p className="text-sm text-muted-foreground">{Object.values(BUILT_IN_LOADERS).slice(1).join(" · ")}. Pick and play them in <b>Go live → Intro loading screen</b>.</p>
-    </div>
-  );
-}
-
 /* ───────────── Plans ───────────── */
 function Docs() {
   return (
     <div className="grid gap-4">
       <div className="grid gap-2 sm:grid-cols-2">
-        {DOCS.map(([href, t, d]) => (
-          <a key={href} href={href} target="_blank" rel="noopener">
-            <GlassCard className="p-4 hover:-translate-y-0.5 transition"><p className="font-semibold">{t} ↗</p><p className="text-xs text-muted-foreground">{d}</p></GlassCard>
-          </a>
-        ))}
         <a href={DRIVE} target="_blank" rel="noopener">
-          <GlassCard className="p-4 hover:-translate-y-0.5 transition"><p className="font-semibold">Google Drive · Linguascript folder ↗</p><p className="text-xs text-muted-foreground">Photos, videos, brand assets, HTML copies (needs Drive access)</p></GlassCard>
+          <GlassCard className="p-4 hover:-translate-y-0.5 transition"><p className="font-semibold">Google Drive · LINGUA BUSINESS ↗</p><p className="text-xs text-muted-foreground">Old landing pages, app design ideas, flows and marketing plans (you need access to open it)</p></GlassCard>
         </a>
       </div>
       <GlassCard className="p-5 space-y-2 text-sm">
