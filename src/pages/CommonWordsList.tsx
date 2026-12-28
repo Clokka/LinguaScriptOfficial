@@ -1,10 +1,12 @@
-// /list/fr-10, fr-50, fr-100, fr-1000: the most common words, 10 a day, from an Instagram Story.
+// /list/fr-10, fr-50, fr-100, fr-1000: the most common words, a few a day, from an Instagram Story.
+// How many a day = the learner’s own daily goal (Profile). It starts at 5.
 // Every % is counted (public/lists/fr-1000.json, from src/data/wordlists/fr.json). It says how often
 // the words turn up in everyday language (estimated from film subtitles, a standard research measure),
 // never how much someone understands.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useDailyWordGoal } from "@/hooks/useDailyWordGoal";
 import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { getGuestWords, saveGuestWord } from "@/lib/guestWords";
@@ -17,7 +19,6 @@ import "./goal.css";
 import "./wordlist.css";
 
 type Row = [word: string, meaning: string, share: number, rank: number];
-const A_DAY = 10;
 const show = (w: string) => w.replace(/'/g, "’");
 const today = () => new Date().toLocaleDateString("en-CA");
 const Tick = () => <svg viewBox="0 0 24 24" role="img" aria-label="added"><path d="M5 13l5 5L19 7" /></svg>;
@@ -48,6 +49,7 @@ function Curve({ rows, at }: { rows: Row[]; at: number }) {
 export default function CommonWordsList({ slug }: { slug: string }) {
   const { language, file, size, next } = FREQ_LISTS[slug];
   const { user, loading } = useAuth();
+  const { goal, loading: goalLoading } = useDailyWordGoal(language);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [have, setHave] = useState<Set<string> | null>(null);
   const [day, setDay] = useState<string[]>(() => readDay(slug));
@@ -80,13 +82,13 @@ export default function CommonWordsList({ slug }: { slug: string }) {
     return () => { off = true; };
   }, [user, loading, language]);
 
-  const ready = !!rows && !!have;
+  const ready = !!rows && !!have && !goalLoading;
   const has = (r: Row) => !!have?.has(normalizeToken(r[0]));
   const mine = ready ? rows.filter(has) : [];
   const total = rows ? Math.round(rows.reduce((a, r) => a + r[2], 0)) : 0;
   const share = Math.round(mine.reduce((a, r) => a + r[2], 0));
   const doneToday = ready ? rows.filter((r) => day.includes(r[0]) && has(r)) : [];
-  const fresh = ready ? rows.filter((r) => !has(r)).slice(0, A_DAY) : [];
+  const fresh = ready ? rows.filter((r) => !has(r)).slice(0, goal) : [];
   const finished = ready && fresh.length === 0;
   const resting = doneToday.length > 0 && !more && !finished;
   const list = resting || (finished && doneToday.length) ? doneToday : finished ? rows!.slice(0, 10) : fresh;
@@ -118,7 +120,7 @@ export default function CommonWordsList({ slug }: { slug: string }) {
   const n = fresh.length, name = size.toLocaleString("en-GB");
   return (
     <div className="fh gl wl">
-      <Seo title={`The ${name} most common French words`} description={`Learn the ${name} most common French words, ${size === 10 ? "all in one go" : "10 a day"}. Free flashcards.`} path={`/list/${slug}`} />
+      <Seo title={`The ${name} most common French words`} description={`Learn the ${name} most common French words, 5 a day. Free flashcards.`} path={`/list/${slug}`} />
       <header><Link to="/">LinguaScript</Link></header>
       <main>
         <p className="stp" translate="no">{LANGS[language as keyof typeof LANGS]}</p>
@@ -163,14 +165,14 @@ export default function CommonWordsList({ slug }: { slug: string }) {
 
         {ready && !resting && !finished && (
           <>
-            <button className="go" onClick={add} disabled={state === "adding"}>{state === "adding" ? "Adding…" : size === 10 ? (n === 10 ? "Add these 10 words" : `Add the other ${n}`) : more ? `Add ${n} more` : `Add today’s ${n}`}</button>
-            <p className="sum">Free. They go into your flashcards.</p>
+            <button className="go" onClick={add} disabled={state === "adding"}>{state === "adding" ? "Adding…" : more ? `Add ${n} more` : `Add today’s ${n}`}</button>
+            <p className="sum">Free. They go into your flashcards.{user && <> <Link to="/profile">Change my daily goal</Link></>}</p>
           </>
         )}
         {resting && <button className="b2 wide" onClick={() => setMore(true)}>I want more today</button>}
         {finished && next && <Link className="b2 wide" to={`/list/${next}`}>Next: the top {FREQ_LISTS[next].size.toLocaleString("en-GB")}</Link>}
 
-        {ready && size > 10 && (
+        {ready && (
           <section className="al">
             <button className="back" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide the list" : `See all ${name}`}</button>
             {all && <ol className="cd">{rows.map((r, i) => <li key={r[0]}><i>{i + 1}</i><b lang={language} translate="no">{show(r[0])}{has(r) && <Tick />}</b><span>{r[1]}</span></li>)}</ol>}
