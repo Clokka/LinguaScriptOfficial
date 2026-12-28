@@ -1,6 +1,7 @@
-// /list/fr-10, fr-50, fr-100, fr-1000: the most common words, 10 (or 5) a day, from an Instagram Story.
+// /list/fr-10, fr-50, fr-100, fr-1000: the most common words, 10 a day, from an Instagram Story.
 // Every % is counted (public/lists/fr-1000.json, from src/data/wordlists/fr.json). It says how often
-// the words turn up in subtitles, never how much someone understands.
+// the words turn up in everyday language (estimated from film subtitles, a standard research measure),
+// never how much someone understands.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -16,6 +17,7 @@ import "./goal.css";
 import "./wordlist.css";
 
 type Row = [word: string, meaning: string, share: number, rank: number];
+const A_DAY = 10;
 const show = (w: string) => w.replace(/'/g, "’");
 const today = () => new Date().toLocaleDateString("en-CA");
 const Tick = () => <svg viewBox="0 0 24 24" role="img" aria-label="added"><path d="M5 13l5 5L19 7" /></svg>;
@@ -49,7 +51,6 @@ export default function CommonWordsList({ slug }: { slug: string }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [have, setHave] = useState<Set<string> | null>(null);
   const [day, setDay] = useState<string[]>(() => readDay(slug));
-  const [pace, setPace] = useState(10);
   const [more, setMore] = useState(false), [all, setAll] = useState(false);
   const [state, setState] = useState<"idle" | "adding" | "error" | "load">("idle");
 
@@ -85,7 +86,7 @@ export default function CommonWordsList({ slug }: { slug: string }) {
   const total = rows ? Math.round(rows.reduce((a, r) => a + r[2], 0)) : 0;
   const share = Math.round(mine.reduce((a, r) => a + r[2], 0));
   const doneToday = ready ? rows.filter((r) => day.includes(r[0]) && has(r)) : [];
-  const fresh = ready ? rows.filter((r) => !has(r)).slice(0, size === 10 ? 10 : pace) : [];
+  const fresh = ready ? rows.filter((r) => !has(r)).slice(0, A_DAY) : [];
   const finished = ready && fresh.length === 0;
   const resting = doneToday.length > 0 && !more && !finished;
   const list = resting || (finished && doneToday.length) ? doneToday : finished ? rows!.slice(0, 10) : fresh;
@@ -106,7 +107,7 @@ export default function CommonWordsList({ slug }: { slug: string }) {
       const kept = new Set(getGuestWords().map((w) => normalizeToken(w.word)));
       if (!words.every(([w]) => kept.has(normalizeToken(w)))) { setState("error"); return; }
     }
-    track("word_list_added", { list: slug, language, words: words.length, signed_in: !!user, pace: size === 10 ? 10 : pace });
+    track("word_list_added", { list: slug, language, words: words.length, signed_in: !!user });
     const d = [...readDay(slug), ...words.map(([w]) => w)];
     writeDay(slug, d); setDay(d);
     setHave((old) => new Set([...(old ?? []), ...words.map(([w]) => normalizeToken(w))]));
@@ -122,7 +123,7 @@ export default function CommonWordsList({ slug }: { slug: string }) {
       <main>
         <p className="stp" translate="no">{LANGS[language as keyof typeof LANGS]}</p>
         <h1>The {name} most common words</h1>
-        <p className="sb">{total ? `They make up ${total}% of the words in French subtitles.` : "Counted from French subtitles."}</p>
+        <p className="sb">{total ? `They make up about ${total}% of everyday French.` : "The words you hear every day."}</p>
 
         <div aria-live="polite">
           {state === "load" && <p className="sum">This list didn’t load. Check your internet, then open it again.</p>}
@@ -147,12 +148,8 @@ export default function CommonWordsList({ slug }: { slug: string }) {
           <section className="cd pr">
             <p><b>{mine.length}</b> of {name} words<b className="pc">{share}%</b></p>
             <Curve rows={rows} at={mine.length} />
-            <p className="sum">The share of words you’d know in subtitles. Not how much you’d understand.</p>
+            <p className="sum">The share of everyday words you’d know. Not how much you’d understand.</p>
           </section>
-        )}
-
-        {ready && size > 10 && !resting && !finished && (
-          <div className="mins" role="group" aria-label="Words a day">{[5, 10].map((p) => <button key={p} aria-pressed={pace === p} onClick={() => setPace(p)}>{p} a day</button>)}</div>
         )}
 
         {ready && (
@@ -179,7 +176,7 @@ export default function CommonWordsList({ slug }: { slug: string }) {
             {all && <ol className="cd">{rows.map((r, i) => <li key={r[0]}><i>{i + 1}</i><b lang={language} translate="no">{show(r[0])}{has(r) && <Tick />}</b><span>{r[1]}</span></li>)}</ol>}
           </section>
         )}
-        <p className="cr">Counted from film and TV subtitles: OpenSubtitles 2018, by <a href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noopener noreferrer">FrequencyWords</a> (CC BY-SA 4.0). We took out names and swear words.</p>
+        <p className="cr">Word list: <a href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noopener noreferrer">FrequencyWords</a>, CC BY-SA 4.0, from OpenSubtitles 2018. We took out names and swear words.</p>
       </main>
       <img className="cham" src="/brand/chameleon-side.webp" alt="" width={520} height={336} />
     </div>
