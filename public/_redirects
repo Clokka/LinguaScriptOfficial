@@ -33,6 +33,8 @@
 /Tt/beginner /discover?level=b&utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-beginner 302
 /Tt/intermediate /discover?level=i&utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-intermediate 302
 /Tt/advanced /discover?level=a&utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-advanced 302
+/ig/list/:l /list/:l?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-list-:l 302
+/Ig/list/:l /list/:l?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-list-:l 302
 /ig/goal /goal?utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-goal 302
 /ig/speak /goal?g=speak&utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-speak 302
 /ig/trip /goal?g=travel&utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-trip 302
@@ -84,6 +86,8 @@
 /Ig/firstanime /discover?lang=ja&level=b&utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-firstanime 302
 /Ig/easyhard /discover?lang=ja&utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-easyhard 302
 /Ig/korean /discover?lang=ko&utm_source=ig&utm_medium=post&utm_campaign=posts&utm_content=ig-korean 302
+/tt/list/:l /list/:l?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-list-:l 302
+/Tt/list/:l /list/:l?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-list-:l 302
 /tt/goal /goal?utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-goal 302
 /tt/speak /goal?g=speak&utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-speak 302
 /tt/trip /goal?g=travel&utm_source=tiktok&utm_medium=post&utm_campaign=posts&utm_content=tiktok-trip 302

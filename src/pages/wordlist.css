@@ -1,0 +1,31 @@
+/* /list/<name> (WordList.tsx). Sits on top of discover.css and goal.css. */
+.wl .ws{display:grid;gap:14px;margin:22px 0 18px}
+.wl .ws li{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.wl .ws b{flex:none;max-width:68%;background:#FF3B30;color:#12261A;border-radius:14px;padding:8px 14px 10px;font-weight:900;font-size:21px;line-height:1.15}
+.wl .ws svg{display:inline-block;width:18px;height:18px;margin-left:5px;vertical-align:-3px;fill:none;stroke:#12261A;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.wl .ws span{text-align:right;font-size:18px;color:#3E5247}
+.wl .ws i{display:block;font-style:normal;font-size:15px;font-weight:900}
+.wl button.go{width:100%}
+.wl button.go:disabled{opacity:.6}
+.wl .end2{margin-top:22px}
+.wl .end2 .back{display:inline-block}
+/* The most common words (CommonWordsList.tsx) */
+.wl .ws li span{max-width:62%}
+.wl .pr{margin-top:22px}
+.wl .pr>p:first-child{font-size:19px}
+.wl .pr>p b{font-weight:900;font-size:26px}
+.wl .pr .pc{float:right}
+.wl .cv{width:100%;height:auto;display:block;margin-top:10px}
+.wl .cv .g{stroke:#DCE9E0;stroke-width:1.5;fill:none}
+.wl .cv .l{stroke:#34C759;stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.wl .cv circle{fill:#FFD54A;stroke:#12261A;stroke-width:3}
+.wl .wide{display:block;width:100%;background:#fff;margin-top:4px}
+.wl .al{margin-top:12px}
+.wl .al ol{display:grid;gap:12px;margin-top:8px}
+.wl .al li{display:grid;grid-template-columns:46px auto 1fr;gap:10px;align-items:baseline;content-visibility:auto;contain-intrinsic-size:auto 26px}
+.wl .al i{font-style:normal;font-size:15px;color:#3E5247}
+.wl .al li b{font-weight:900}
+.wl .al li span{text-align:right;color:#3E5247}
+.wl .cr{font-size:14px;margin-top:22px;color:#3E5247}
+.wl .cr a{text-decoration:underline}
+.wl .sum a{text-decoration:underline}
