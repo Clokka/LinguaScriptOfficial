@@ -926,7 +926,7 @@ const Watch = () => {
             if (event.data === window.YT.PlayerState.ENDED && !videoWatchAwardedRef.current) {
               videoWatchAwardedRef.current = true;
               award("video_watch", { videoId: film?.id });
-              if (user && film) void recordDailyVideoWatch(user.id, film.id);
+              if (user && film) void recordDailyVideoWatch(user.id);
               // Recompute + persist comprehension so the completion screen
               // reflects any words promoted during this very watch.
               (async () => {

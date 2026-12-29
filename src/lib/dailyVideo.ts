@@ -16,12 +16,12 @@ export function pickFeaturedFilmId(filmIds: string[], userId: string | null): st
 }
 
 /** Mark today's video as watched (best-effort, fire-and-forget). */
-export async function recordDailyVideoWatch(userId: string, filmId: string) {
+export async function recordDailyVideoWatch(userId: string) {
   const { error } = await supabase
     .from("profiles")
     .update({
       video_credit_date: todayKey(),
-      last_video_id: filmId,
+      last_video_id: null, // friends can read profiles, so never keep which video it was
     } as any)
     .eq("user_id", userId);
   if (error) console.error("[dailyVideo] update failed", error);
