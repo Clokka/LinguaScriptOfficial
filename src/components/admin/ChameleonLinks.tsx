@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Gift, Copy, Check, Loader2, Sparkles, Crown } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { GiftPicker, giftName, type Gift as PetGift } from "./GiftPicker";
+import { ProLength } from "./ProLength";
+import { proGiftName } from "@/lib/proLength";
 
 const PUBLIC_ORIGIN = "https://linguascript.co.uk";
 
@@ -13,6 +15,7 @@ interface LinkRow {
   token: string;
   label: string | null;
   pet_id: string;
+  days?: number | null;
   accessories?: string[] | null;
   active: boolean;
   created_at: string;
@@ -50,6 +53,7 @@ type AnyFrom = {
 export function ChameleonLinks() {
   const [label, setLabel] = useState("");
   const [gift, setGift] = useState<PetGift>({ petId: "chameleon", extras: [] });
+  const [days, setDays] = useState<number | null>(30);
   const [minting, setMinting] = useState(false);
   const [links, setLinks] = useState<LinkRow[]>([]);
   const [claims, setClaims] = useState<ClaimRow[]>([]);
@@ -80,6 +84,7 @@ export function ChameleonLinks() {
       _label: label.trim() || null,
       _pet_id: gift.petId,
       _accessories: gift.extras,
+      _days: days,
     });
     setMinting(false);
     const payload = data as { token?: string; error?: string } | null;
@@ -127,13 +132,14 @@ export function ChameleonLinks() {
             Pro + pet giveaway links
           </h2>
           <p className="text-xs text-muted-foreground">
-            Anyone with the link can claim it. Each account gets the animal you pick and lifetime
-            Pro.
+            Anyone with the link can claim it. Each account gets the animal and the Pro time
+            you pick, once.
           </p>
         </div>
       </div>
 
       <GiftPicker gift={gift} onChange={setGift} />
+      <ProLength days={days} onChange={setDays} />
 
       <div className="flex flex-col sm:flex-row gap-2">
         <Input
@@ -142,7 +148,7 @@ export function ChameleonLinks() {
           onChange={(e) => setLabel(e.target.value)}
           className="bg-secondary/50 border-border"
         />
-        <Button variant="default" onClick={mint} disabled={minting} className="gap-2">
+        <Button variant="default" onClick={mint} disabled={minting || days === 0} className="gap-2">
           {minting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           Create link
         </Button>
@@ -164,10 +170,9 @@ export function ChameleonLinks() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-foreground truncate">
                       {l.label ?? giftName(l.pet_id, l.accessories)}
-                      {l.label && <span className="text-muted-foreground"> · {giftName(l.pet_id, l.accessories)}</span>}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
-                      {PUBLIC_ORIGIN}/pro-chameleon?token={l.token}
+                      {[proGiftName(l.days ?? null), l.label && giftName(l.pet_id, l.accessories)].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <Button variant="outline" size="sm" className="gap-1" onClick={() => copy(l.token)}>

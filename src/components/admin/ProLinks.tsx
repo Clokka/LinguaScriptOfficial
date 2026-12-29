@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Crown, Copy, Check, Loader2, Sparkles } from "lucide-react";
+import { ProLength } from "./ProLength";
+import { proGiftName } from "@/lib/proLength";
 import { toast } from "@/hooks/use-toast";
 
 const PUBLIC_ORIGIN = "https://linguascript.co.uk";
@@ -24,7 +26,7 @@ type RpcFn = (
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
 export function ProLinks() {
-  const [days, setDays] = useState("");
+  const [days, setDays] = useState<number | null>(30);
   const [note, setNote] = useState("");
   const [minting, setMinting] = useState(false);
   const [links, setLinks] = useState<LinkRow[]>([]);
@@ -55,9 +57,8 @@ export function ProLinks() {
 
   const mint = async () => {
     setMinting(true);
-    const parsed = days ? parseInt(days, 10) : null;
     const { data, error } = await (supabase.rpc as unknown as RpcFn)("create_pro_gift_link", {
-      _days: parsed && parsed > 0 ? parsed : null,
+      _days: days,
       _note: note.trim() || null,
     });
     setMinting(false);
@@ -95,20 +96,16 @@ export function ProLinks() {
         </div>
       </div>
 
+      <ProLength days={days} onChange={setDays} />
+
       <div className="flex flex-col sm:flex-row gap-2">
-        <Input
-          placeholder="Days (blank = lifetime)"
-          value={days}
-          onChange={(e) => setDays(e.target.value.replace(/[^0-9]/g, ""))}
-          className="bg-secondary/50 border-border sm:w-52"
-        />
         <Input
           placeholder="Note (e.g. Year 12 French class)"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           className="bg-secondary/50 border-border"
         />
-        <Button variant="default" onClick={mint} disabled={minting} className="gap-2">
+        <Button variant="default" onClick={mint} disabled={minting || days === 0} className="gap-2">
           {minting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           Create link
         </Button>
@@ -126,7 +123,7 @@ export function ProLinks() {
             <div key={l.id} className="admin-row p-3 flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-foreground truncate">
-                  {l.days ? `${l.days} days of Pro` : "Lifetime Pro"}
+                  {proGiftName(l.days)}
                   {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
                 </p>
                 <p className="text-xs text-muted-foreground truncate">

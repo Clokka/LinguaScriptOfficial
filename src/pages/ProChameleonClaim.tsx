@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { GiftUnboxScene, type GiftUnboxHandle } from "@/components/pets/GiftUnboxScene";
 import { MagneticButton } from "@/components/landing/MagneticButton";
 import { DECK } from "@/lib/deck-colors";
+import { proGiftName } from "@/lib/proLength";
 import { getPetById } from "@/lib/pets";
 import { useCookieGap } from "@/components/gift/useCookieGap";
 import { usePet } from "@/contexts/PetContext";
@@ -15,7 +16,7 @@ import { usePet } from "@/contexts/PetContext";
  * Pro + pet giveaway: the animal and extras come from the link (separate from the one-time chameleon gift).
  *
  * A single reusable link: unlimited people can claim it. The present opens for
- * everyone; keeping the pet + lifetime Pro requires an account. Claims are
+ * everyone; keeping the pet + Pro requires an account. Claims are
  * recorded in pro_chameleon_claims so admins can see every redeemer.
  */
 type RpcFn = (
@@ -28,6 +29,7 @@ type Phase = "loading" | "invalid" | "closed" | "opening" | "opened" | "claiming
 const ERROR_COPY: Record<string, string> = {
   not_found: "This giveaway link doesn't exist.",
   inactive: "This giveaway has ended.",
+  already_claimed: "You've already used this gift, and its Pro time has run out.",
   not_signed_in: "Please create an account to claim your gift.",
 };
 
@@ -43,6 +45,8 @@ export default function ProChameleonClaim() {
   const [label, setLabel] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [petId, setPetId] = useState("chameleon");
+  const [days, setDays] = useState<number | null>(null);
+  const [keptPro, setKeptPro] = useState(false);
   const [extras, setExtras] = useState<string[]>([]);
   const cookieGap = useCookieGap(); // room for the cookie box, so it never covers the button
   const [sceneReady, setSceneReady] = useState(false);
@@ -62,7 +66,7 @@ export default function ProChameleonClaim() {
         "preview_pro_chameleon_link",
         { _token: token },
       );
-      const row = data as { ok?: boolean; error?: string; label?: string | null; pet_id?: string; accessories?: string[] | null } | null;
+      const row = data as { ok?: boolean; error?: string; label?: string | null; pet_id?: string; accessories?: string[] | null; days?: number | null } | null;
       if (rpcError || !row?.ok) {
         setPhase("invalid");
         setError(ERROR_COPY[row?.error ?? ""] ?? rpcError?.message ?? "Something went wrong.");
@@ -71,6 +75,7 @@ export default function ProChameleonClaim() {
       setLabel(row.label ?? null);
       setPetId(row.pet_id ?? "chameleon");
       setExtras(row.accessories ?? []);
+      setDays(row.days ?? null);
       setPhase("closed");
     })();
   }, [token]);
@@ -82,12 +87,13 @@ export default function ProChameleonClaim() {
       "claim_pro_chameleon_link",
       { _token: token },
     );
-    const result = data as { ok?: boolean; error?: string } | null;
+    const result = data as { ok?: boolean; error?: string; kept_longer_pro?: boolean } | null;
     if (rpcError || !result?.ok) {
       setPhase("opened");
       setError(ERROR_COPY[result?.error ?? ""] ?? rpcError?.message ?? "Couldn't claim this gift.");
       return;
     }
+    setKeptPro(!!result.kept_longer_pro);
     setPhase("claimed");
     void addToCollection(pet.id);
     void setActivePet(pet.id); // the pet they just unwrapped is the one that keeps them company
@@ -155,7 +161,7 @@ export default function ProChameleonClaim() {
               {label ?? "A gift for you"}
             </p>
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.1] mb-4 text-foreground">
-              The {name} + lifetime Pro.
+              The {name} + {proGiftName(days)}.
               <br />
               <span style={{ color: DECK.green }}>Both free.</span>
             </h1>
@@ -224,7 +230,7 @@ export default function ProChameleonClaim() {
                         : "Create a free account to claim"}
                   </MagneticButton>
                   <p className="text-xs text-muted-foreground">
-                    Lifetime Pro · No card required
+                    {days === null ? "Lifetime Pro" : `${proGiftName(days)}, starting when you claim`} · No card required
                   </p>
                 </motion.div>
               )}
@@ -240,7 +246,8 @@ export default function ProChameleonClaim() {
                     <Crown className="w-3.5 h-3.5" /> Pro member
                   </div>
                   <p className="text-lg font-semibold" style={{ color: DECK.green }}>
-                    Lifetime Pro unlocked and the {name} is yours.
+                    {keptPro ? `The ${name} is yours. Your own Pro lasts longer, so you keep it.`
+                      : `The ${name} is yours, with ${proGiftName(days)}.`}
                   </p>
                   <MagneticButton
                     onClick={() => navigate("/discover")}
