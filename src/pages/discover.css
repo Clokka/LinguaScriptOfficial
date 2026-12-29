@@ -145,10 +145,19 @@
 .fh .vid .pic{position:relative;display:block;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#1C2A5A}
 .fh .vid .pic img{width:100%;height:100%;object-fit:cover;display:block}
 .fh .vid .pic i{position:absolute;left:0;bottom:0;height:7px;background:#FFD54A}
-.fh .vid b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:900;line-height:1.2;margin-top:9px;padding-right:34px}
+.fh .vid b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:900;line-height:1.2;margin-top:9px}
 .fh .vid small{display:block;font-size:15px;font-weight:800;color:#3E5247;margin-top:3px}
-.fh .vid .bin{position:absolute;right:-10px;top:0;width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
-.fh .vid .bin svg{width:19px;height:19px}
+/* The quiet X. The round spot is 30px, the part you can tap is 44px. */
+.fh .rm{position:absolute;right:1px;top:1px;z-index:3}
+.fh .rm button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:#fff}
+.fh .rm button svg{box-sizing:content-box;width:16px;height:16px;padding:7px;border-radius:50%;background:rgba(8,8,11,.6);stroke-width:3}
+.fh .rm.on{right:7px;top:7px}
+.fh .rm.on button{width:auto;height:44px;padding:0 16px;border-radius:99px;background:#fff;color:#12261A;font-weight:900;font-size:16px;white-space:nowrap;box-shadow:0 3px 14px rgba(18,38,26,.35)}
+.fh .ban .rm{top:70px;right:calc(var(--p) - 7px)}
+@media(min-width:900px){.fh .ban .rm{top:88px}}
+.fh .gone{position:fixed;z-index:21;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:#12261A;color:#fff;border-radius:22px;padding:13px 20px;font-weight:800;font-size:16px;visibility:hidden}
+.fh .gone.on{visibility:visible}
+@media(min-width:900px){.fh .gone{bottom:30px}}
 .fh .vid .under{position:relative;display:block}
 .fh .links{display:flex;flex-wrap:wrap;gap:10px;padding:30px var(--p) 0}
 .fh .links a,.fh .links button{background:#fff;border-radius:99px;padding:13px 22px;font-weight:900}

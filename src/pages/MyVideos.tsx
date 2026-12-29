@@ -2,7 +2,7 @@
 // Films to watch elsewhere (Netflix and so on) are on /discover. Calendar and quick settings: /my-videos/more.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { Trash2 } from "lucide-react";
+import { X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTour } from "@/contexts/TourContext";
@@ -13,6 +13,7 @@ import { getLanguageLabel } from "@/lib/languages";
 import { passesContentLengthPolicy } from "@/lib/contentLengthPolicy";
 import { computeVideoComprehension } from "@/lib/videoComprehension";
 import { addYoutubeVideo, youtubeId } from "@/lib/addYoutubeVideo";
+import { homeworkIds, removeVideo } from "@/lib/removeVideo";
 import { Seo } from "@/components/Seo";
 import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
 import { HomeworkCard } from "@/components/HomeworkCard";
@@ -51,7 +52,9 @@ export default function MyVideos() {
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState("");
   const [locked, setLocked] = useState(false);
-  const [bin, setBin] = useState<Video | "all" | null>(null);
+  const [bin, setBin] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null); // the video whose X was tapped
+  const [gone, setGone] = useState("");
   const box = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(async () => {
@@ -61,10 +64,12 @@ export default function MyVideos() {
       supabase.from("films").select("id, title, thumbnail_url, url, duration_seconds").eq("created_by", user.id).eq("is_public", false).eq("language", lang).order("created_at", { ascending: false }).limit(60),
     ]);
     if (history.error && mine.error) { setFailed(true); return; }
+    // Homework you set for a class stays in the class, so it's only here while it's in your history.
+    const homework = await homeworkIds((mine.data ?? []).map((f) => f.id)).catch(() => new Set<string>());
     const all = new Map<string, Video>();
     for (const h of history.data ?? []) if (h.film_id && !all.has(h.film_id))
       all.set(h.film_id, { id: h.film_id, ytId: h.video_id, title: h.title || "Video", pic: h.thumbnail_url, at: h.position_seconds ?? 0, long: h.duration_seconds ?? 0, watched: true });
-    for (const f of mine.data ?? []) if (!all.has(f.id))
+    for (const f of mine.data ?? []) if (!all.has(f.id) && !homework.has(f.id))
       all.set(f.id, { id: f.id, ytId: youtubeId(f.url ?? ""), title: f.title || "Video", pic: f.thumbnail_url, at: 0, long: f.duration_seconds ?? 0, watched: false });
     setFailed(false);
     setVideos([...all.values()]);
@@ -105,6 +110,7 @@ export default function MyVideos() {
     return () => { on = false; };
   }, [ids, user, lang]);
 
+  useEffect(() => { if (!gone) return; const t = window.setTimeout(() => setGone(""), 5000); return () => window.clearTimeout(t); }, [gone]);
   useEffect(() => { const d = box.current; if (!d) return; if (bin && !d.open) d.showModal(); if (!bin && d.open) d.close(); }, [bin]);
 
   if (tour.active || new URLSearchParams(location.search).has("tab"))
@@ -125,22 +131,40 @@ export default function MyVideos() {
       navigate(`/watch/${film}`);
     } catch { setSay("We couldn’t add it. Check your internet, then try again."); setBusy(false); }
   };
-  const remove = async () => {
-    if (!bin || !user) return;
+  // Gone from the screen at once. It only comes back if removing it failed.
+  const remove = async (v: Video) => {
+    if (!user) return;
+    const before = videos;
+    setAsked(null);
+    setVideos((all) => (all ?? []).filter((x) => x.id !== v.id));
+    try {
+      await removeVideo(user.id, v.id, v.ytId);
+      setGone("Video removed. Your words stay.");
+    } catch {
+      setVideos(before);
+      setGone("We couldn’t remove it. Check your internet, then try again.");
+    }
+  };
+  const removeAll = async () => {
+    if (!user) return;
     setBusy(true);
-    let gone: { film_id: string; video_id: string | null }[];
-    if (bin === "all") {
-      const { data } = await supabase.from("watch_history").select("film_id, video_id").eq("user_id", user.id);
-      gone = (data ?? []) as typeof gone;
-    } else gone = [{ film_id: bin.id, video_id: bin.ytId }];
-    let bad = 0;
-    for (const g of gone) {
+    const { data, error } = await supabase.from("watch_history").select("film_id, video_id").eq("user_id", user.id);
+    let bad = error ? 1 : 0;
+    for (const g of (data ?? []) as { film_id: string; video_id: string | null }[]) {
       const { error } = await supabase.rpc("forget_video", { _film_id: g.film_id, _video_id: g.video_id });
       if (error) bad++;
     }
-    setSay(bad ? "Some of it couldn’t be deleted. Please try again." : "Deleted. Your saved words are still here.");
-    setBusy(false); setBin(null); void load();
+    const { error: last } = await supabase.from("profiles").update({ last_video_id: null }).eq("user_id", user.id);
+    setGone(bad || last ? "Some of it couldn’t be deleted. Please try again." : "Deleted. Your saved words are still here.");
+    setBusy(false); setBin(false); void load();
   };
+  const cross = (v: Video) => (
+    <div className={`rm${asked === v.id ? " on" : ""}`} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAsked((a) => (a === v.id ? null : a)); }} onKeyDown={(e) => { if (e.key === "Escape") setAsked(null); }}>
+      {asked === v.id
+        ? <button autoFocus onClick={(e) => { if (e.detail < 2) void remove(v); /* not on an accidental double tap */ }}>Remove video</button>
+        : <button title="Remove video" aria-label={`Remove video: ${v.title}`} onClick={() => setAsked(v.id)}><X aria-hidden /></button>}
+    </div>
+  );
 
   const top = videos?.find((v) => v.watched) ?? videos?.[0];
   const inGroup = (v: Video) => group === "all" || (group === "easy" ? score[v.id] >= 19 : score[v.id] === 18);
@@ -153,11 +177,12 @@ export default function MyVideos() {
     </form>
   );
   const card = (v: Video, own: boolean) => (
-    <div className="vid" key={v.id}>
+    <div className="vid ph-no-capture" key={v.id}>
       <Link to={link(v)} aria-label={v.title}><span className="pic">{v.pic && <img src={v.pic} alt="" loading="lazy" />}{v.watched && v.long > 0 && <i style={{ width: `${Math.min(100, (v.at / v.long) * 100)}%` }} />}</span></Link>
       <div className="under"><Link to={link(v)} tabIndex={-1} aria-hidden><b translate="no">{v.title}</b></Link>
         <small>{own ? (score[v.id] !== undefined ? `You know ${score[v.id]} of 20 words` : left(v)) : v.long ? `${Math.round(v.long / 60)} minutes` : "Short video"}</small>
-        {own && v.watched && <button className="bin" aria-label={`Delete ${v.title} from your videos`} onClick={() => setBin(v)}><Trash2 aria-hidden /></button>}</div>
+      </div>
+      {own && cross(v)}
     </div>
   );
   const pic = top?.pic?.replace("/hqdefault.jpg", "/maxresdefault.jpg");
@@ -170,8 +195,9 @@ export default function MyVideos() {
         <Link className="langpill" to="/my-videos/more?tab=settings" aria-label="Change your language" translate="no">{LANGS[lang] ?? getLanguageLabel(lang)}</Link></header>
       <main>
         {top ? (
-          <section className="ban mv" key={top.id}>
+          <section className="ban mv ph-no-capture" key={top.id}>
             {top.pic && <img className="bg" src={pic!} alt="" onError={(e) => { if (e.currentTarget.src !== top.pic) e.currentTarget.src = top.pic!; }} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 120 && e.currentTarget.src !== top.pic) e.currentTarget.src = top.pic!; }} />}
+            {cross(top)}
             {score[top.id] !== undefined && <span className="tag">You know {score[top.id]} of 20 words</span>}
             <h1 translate="no">{top.title}</h1>
             <p className="s">{left(top)}.{saved[top.id] ? ` You saved ${saved[top.id]} word${saved[top.id] === 1 ? "" : "s"}.` : ""}</p>
@@ -198,14 +224,15 @@ export default function MyVideos() {
         {more.length > 0 && <section className="s1"><h2>Try one of ours</h2><div className="vids">{more.map((v) => card(v, false))}</div></section>}
 
         <section className="end"><div><h2>Want a film instead?</h2><p>See films and series at your level.</p></div><Link className="b2" to="/discover">Find a film</Link></section>
-        <div className="links"><Link to="/my-videos/more?tab=calendar">Calendar</Link><Link to="/my-videos/more?tab=settings">Settings</Link>{videos?.some((v) => v.watched) && <button onClick={() => setBin("all")}>Delete my watch history</button>}</div>
+        <div className="links"><Link to="/my-videos/more?tab=calendar">Calendar</Link><Link to="/my-videos/more?tab=settings">Settings</Link>{videos?.some((v) => v.watched) && <button onClick={() => setBin(true)}>Delete my watch history</button>}</div>
       </main>
 
-      <dialog ref={box} aria-label="Delete" onClose={() => setBin(null)}>
-        {bin && <div className="ask"><h2>{bin === "all" ? "Delete all your watch history?" : `Delete “${bin.title}”?`}</h2>
-          <p>{bin === "all" ? "Every video you’ve watched, in every language." : "Where you stopped and how many words you knew."} Your saved words stay. If someone set you a video as homework, it will show as not started. You can’t undo this.</p>
-          <div className="bt"><button className="stop" disabled={busy} onClick={() => void remove()}>{busy ? "Deleting…" : "Delete"}</button><button className="b2" disabled={busy} onClick={() => setBin(null)}>Keep it</button></div></div>}
+      <dialog ref={box} aria-label="Delete" onClose={() => setBin(false)}>
+        {bin && <div className="ask"><h2>Delete all your watch history?</h2>
+          <p>Every video you’ve watched, in every language. Your saved words stay. If someone set you a video as homework, it will show as not started. You can’t undo this.</p>
+          <div className="bt"><button className="stop" disabled={busy} onClick={() => void removeAll()}>{busy ? "Deleting…" : "Delete"}</button><button className="b2" disabled={busy} onClick={() => setBin(false)}>Keep it</button></div></div>}
       </dialog>
+      <p className={`gone${gone ? " on" : ""}`} role="status">{gone}</p>
       <FilmTabs />
     </div>
   );
