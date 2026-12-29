@@ -151,7 +151,7 @@ const Message = ({ title, text, children }: { title: string; text: string; child
 function Campaigns() {
   const [view, setView] = useState<"chameleon" | "pro" | "pets">("chameleon");
   return <div className="space-y-3">
-    <SubTabs<"chameleon" | "pro" | "pets"> value={view} onChange={setView} items={[["chameleon", "Pro + chameleon"], ["pro", "Pro gift"], ["pets", "Pet gift"]]} />
+    <SubTabs<"chameleon" | "pro" | "pets"> value={view} onChange={setView} items={[["chameleon", "Pro + pet"], ["pro", "Pro gift"], ["pets", "Pet gift"]]} />
     {view === "chameleon" ? <ChameleonLinks /> : view === "pro" ? <ProLinks /> : <PetLinks />}
   </div>;
 }

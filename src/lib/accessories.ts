@@ -31,3 +31,14 @@ export const ACCESSORIES: AccessoryMeta[] = [
 export function getAccessoryById(id: string): AccessoryMeta | undefined {
   return ACCESSORIES.find((a) => a.id === id);
 }
+
+/** Extras you can add to a gift. Flowers stand beside the pet, the rest is worn. */
+export const GIFT_EXTRAS: { id: string; name: string; emoji: string }[] = [
+  ...ACCESSORIES,
+  { id: "flowers", name: "Flowers", emoji: "💐" },
+];
+
+const NO_FEET = ["herring", "inkfish", "taipan"];
+
+/** A fish, a squid and a snake can't wear shoes. */
+export const canHaveExtra = (petId: string, extraId: string) => extraId !== "sneakers" || !NO_FEET.includes(petId);
