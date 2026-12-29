@@ -13,6 +13,7 @@ export const ADMIN_AREAS = [
   { id: "partners", label: "Partners", hint: "Affiliates, and schools that got in touch.", share: true, gives: "Sees affiliates' sales and school requests" },
   { id: "videos", label: "Videos", hint: "Films, subtitles and the rows on the home page.", share: true, gives: "Adds, changes and deletes films" },
   { id: "website", label: "Landing pages", hint: "Choose the homepage and loading screens.", share: true, gives: "Can change the live homepage" },
+  { id: "tools", label: "Tools", hint: "HubSpot, Miro, Confluence, Buffer, PostHog and the database, in one place.", share: true, gives: "Opens the team's outside tools" },
   { id: "payments", label: "Payments", hint: "Make a payment link, or give someone Pro.", share: false, gives: "" },
   { id: "team", label: "Team", hint: "Check-ins and meetings.", share: false, gives: "" },
 ] as const;

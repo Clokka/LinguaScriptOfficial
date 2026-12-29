@@ -17,6 +17,7 @@ const Master = lazy(() => import("@/components/admin/Master"));
 const People = lazy(() => import("@/components/admin/People"));
 const Ugc = lazy(() => import("@/components/admin/Ugc"));
 const TeamArea = lazy(() => import("@/components/admin/TeamArea"));
+const ToolsArea = lazy(() => import("@/components/admin/ToolsArea"));
 const Films = lazy(() => import("@/components/admin/Films"));
 const TeamTools = lazy(() => import("@/components/partners/TeamTools"));
 const SchoolEnquiries = lazy(() => import("@/components/hq/SchoolEnquiries"));
@@ -102,6 +103,7 @@ export default function Admin() {
         {area.id === "campaigns" && <Campaigns />}
         {area.id === "ugc" && <Ugc />}
         {area.id === "tracking" && <Tracking />}
+        {area.id === "tools" && <ToolsArea />}
         {area.id === "payments" && <Payments />}
         {area.id === "partners" && <PartnersArea isAdmin={isMaster} />}
         {area.id === "videos" && <Videos isMaster={isMaster} />}
