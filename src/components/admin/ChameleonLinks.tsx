@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Gift, Copy, Check, Loader2, Sparkles, Crown } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { GiftPicker, giftName, type Gift as PetGift } from "./GiftPicker";
 
 const PUBLIC_ORIGIN = "https://linguascript.co.uk";
 
@@ -11,6 +12,8 @@ interface LinkRow {
   id: string;
   token: string;
   label: string | null;
+  pet_id: string;
+  accessories?: string[] | null;
   active: boolean;
   created_at: string;
 }
@@ -41,11 +44,12 @@ type AnyFrom = {
 };
 
 /**
- * Reusable Pro + chameleon giveaway links (unlimited claims per link),
+ * Reusable Pro + pet giveaway links (unlimited claims per link),
  * plus the roster of every account that redeemed one.
  */
 export function ChameleonLinks() {
   const [label, setLabel] = useState("");
+  const [gift, setGift] = useState<PetGift>({ petId: "chameleon", extras: [] });
   const [minting, setMinting] = useState(false);
   const [links, setLinks] = useState<LinkRow[]>([]);
   const [claims, setClaims] = useState<ClaimRow[]>([]);
@@ -74,6 +78,8 @@ export function ChameleonLinks() {
     setMinting(true);
     const { data, error } = await (supabase.rpc as unknown as RpcFn)("create_pro_chameleon_link", {
       _label: label.trim() || null,
+      _pet_id: gift.petId,
+      _accessories: gift.extras,
     });
     setMinting(false);
     const payload = data as { token?: string; error?: string } | null;
@@ -118,14 +124,16 @@ export function ChameleonLinks() {
         </div>
         <div>
           <h2 className="text-lg font-semibold text-foreground">
-            Pro + chameleon giveaway links
+            Pro + pet giveaway links
           </h2>
           <p className="text-xs text-muted-foreground">
-            Shareable links anyone can claim — each new account gets the chameleon and lifetime
+            Anyone with the link can claim it. Each account gets the animal you pick and lifetime
             Pro.
           </p>
         </div>
       </div>
+
+      <GiftPicker gift={gift} onChange={setGift} />
 
       <div className="flex flex-col sm:flex-row gap-2">
         <Input
@@ -152,10 +160,11 @@ export function ChameleonLinks() {
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {links.map((l) => (
                 <div key={l.id} className="admin-row p-3 flex items-center gap-3">
+                  <img src={`/pets/thumbs/${l.pet_id}.webp`} alt="" width={40} height={40} className="shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-foreground truncate">
-                      {l.label ?? "Pro + chameleon giveaway"}
-                      <span className="text-muted-foreground"> · unlimited claims</span>
+                      {l.label ?? giftName(l.pet_id, l.accessories)}
+                      {l.label && <span className="text-muted-foreground"> · {giftName(l.pet_id, l.accessories)}</span>}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
                       {PUBLIC_ORIGIN}/pro-chameleon?token={l.token}

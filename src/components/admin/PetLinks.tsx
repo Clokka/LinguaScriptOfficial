@@ -2,17 +2,8 @@ import { useEffect, useState } from "react";
 import { Gift, Copy, Check, Loader2, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { PETS } from "@/lib/pets";
-import { ACCESSORIES } from "@/lib/accessories";
+import { GiftPicker, giftName, type Gift as PetGift } from "./GiftPicker";
 
 // Public site origin: gift links are meant to be opened by anyone, so we
 // always emit them against the production domain regardless of whether the
@@ -32,16 +23,11 @@ interface LinkRow {
 
 export function PetLinks() {
   const { toast } = useToast();
-  const [petId, setPetId] = useState<string>(PETS[0]?.id ?? "hedgehog");
-  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [gift, setGift] = useState<PetGift>({ petId: "hedgehog", extras: [] });
   const [minting, setMinting] = useState(false);
   const [links, setLinks] = useState<LinkRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  const toggleAccessory = (id: string) => {
-    setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   const fetchLinks = async () => {
     // pet_gift_links is not in the generated typed schema — access via untyped client.
@@ -68,17 +54,14 @@ export function PetLinks() {
 
   const mint = async () => {
     setMinting(true);
-    const chosen = Object.entries(selected)
-      .filter(([, v]) => v)
-      .map(([k]) => k);
     const { data, error } = await (
       supabase.rpc as unknown as (
         fn: string,
         args: Record<string, unknown>
       ) => Promise<{ data: unknown; error: { message: string } | null }>
     )("create_gift_link", {
-      p_pet_id: petId,
-      p_accessories: chosen.length > 0 ? chosen : null,
+      p_pet_id: gift.petId,
+      p_accessories: gift.extras.length > 0 ? gift.extras : null,
     });
 
     setMinting(false);
@@ -93,7 +76,6 @@ export function PetLinks() {
     }
     toast({ title: "Gift link created" });
     fetchLinks();
-    setSelected({});
   };
 
   const copyLink = (token: string) => {
@@ -109,56 +91,12 @@ export function PetLinks() {
         <Gift className="w-5 h-5 text-primary" /> Gift Links
       </h2>
       <p className="text-sm text-muted-foreground mb-4">
-        Mint a single-use gift link. Optionally attach accessories that the
-        recipient's pet arrives already wearing.
+        One link for one person: the first to open it keeps the animal, wearing
+        what you picked.
       </p>
 
       <div className="admin-card p-4 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Pet</label>
-            <Select value={petId} onValueChange={setPetId}>
-              <SelectTrigger className="bg-secondary/50 border-border">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PETS.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.emoji} {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-[10px] text-muted-foreground mt-1">
-              You must already own this pet in your collection.
-            </p>
-          </div>
-
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">
-              Extras (optional)
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {[...ACCESSORIES, { id: "flowers", name: "Flowers", emoji: "💐" }].map((a) => (
-                <label
-                  key={a.id}
-                  className="flex items-center gap-2 px-3 py-2 rounded-md bg-secondary/40 border border-border cursor-pointer text-sm text-foreground"
-                >
-                  <Checkbox
-                    checked={!!selected[a.id]}
-                    onCheckedChange={() => toggleAccessory(a.id)}
-                  />
-                  <span>
-                    {a.emoji} {a.name}
-                  </span>
-                </label>
-              ))}
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-1">
-              Flowers only appear in the unboxing scene if you tick them here.
-            </p>
-          </div>
-        </div>
+        <GiftPicker gift={gift} onChange={setGift} />
 
         <Button
           variant="default"
@@ -188,7 +126,6 @@ export function PetLinks() {
         ) : (
           <div className="space-y-2">
             {links.map((row) => {
-              const pet = PETS.find((p) => p.id === row.pet_id);
               const url = `${PUBLIC_ORIGIN}/gift?token=${row.token}`;
               const claimed = !!row.claimed_by;
               return (
@@ -196,15 +133,10 @@ export function PetLinks() {
                   key={row.id}
                   className="admin-row p-3 flex items-center gap-3"
                 >
-                  <div className="text-xl">{pet?.emoji ?? "🎁"}</div>
+                  <img src={`/pets/thumbs/${row.pet_id}.webp`} alt="" width={40} height={40} className="shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-foreground truncate">
-                      {pet?.name ?? row.pet_id}
-                      {row.accessories && row.accessories.length > 0 && (
-                        <span className="ml-1 text-xs text-muted-foreground">
-                          + {row.accessories.join(", ")}
-                        </span>
-                      )}
+                      {giftName(row.pet_id, row.accessories)}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
                       {url}

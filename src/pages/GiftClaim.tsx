@@ -180,6 +180,9 @@ function TokenGiftClaim() {
                 petGlb={pet.glbFile}
                 accessories={preview.accessories.filter((a) => a !== "flowers")}
                 showFlowers={preview.accessories.includes("flowers")}
+                calm
+                petYaw={0.5}
+                flatPet={`/pets/thumbs/${pet.id}.webp`}
                 onReady={() => setSceneReady(true)}
                 onOpenComplete={() => setStatus("opened")}
               />

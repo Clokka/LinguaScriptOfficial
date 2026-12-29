@@ -12,6 +12,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import gsap from "gsap";
 import confetti from "canvas-confetti";
 import { attachAccessories } from "@/lib/petAccessoryLoader";
+import { PETS } from "@/lib/pets";
 
 const PRESENT_GLB = "/gifts/Present.glb";
 const DEFAULT_PET_GLB = "/pets/Hedgehog_Animations.glb";
@@ -209,7 +210,7 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
         }
 
         if (accessories.length > 0) {
-          cleanupAccessories = await attachAccessories(hedgehogModel, accessories);
+          cleanupAccessories = await attachAccessories(hedgehogModel, accessories, PETS.find((p) => p.glbFile === petGlb)?.id);
           if (disposed) {
             cleanupAccessories?.();
             cleanupAccessories = null;
@@ -240,9 +241,9 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
       // --- Flowers (rose + tulip) — optional ---
       if (showFlowers) loader.load(ROSE_GLB, (gltf) => {
         if (disposed) return;
-        roseModel = gltf.scene;
-        normaliseAndCentre(roseModel, 0.55);
-        roseModel.position.set(-0.85, -0.55, 0.1);
+        normaliseAndCentre(gltf.scene, 0.55);
+        roseModel = new THREE.Group().add(gltf.scene); // the group keeps the centring when it is moved and turned
+        roseModel.position.set(-0.76, -0.55, 0.1);
         roseModel.rotation.y = 0.35;
         setOpacity(roseModel, 0);
         roseModel.visible = false;
@@ -251,9 +252,9 @@ export const GiftUnboxScene = forwardRef<GiftUnboxHandle, GiftUnboxSceneProps>(
 
       if (showFlowers) loader.load(TULIP_GLB, (gltf) => {
         if (disposed) return;
-        tulipModel = gltf.scene;
-        normaliseAndCentre(tulipModel, 0.7);
-        tulipModel.position.set(0.85, -0.55, 0.1);
+        normaliseAndCentre(gltf.scene, 0.7);
+        tulipModel = new THREE.Group().add(gltf.scene); // the group keeps the centring when it is moved and turned
+        tulipModel.position.set(0.72, -0.55, 0.1);
         tulipModel.rotation.y = -0.4;
         setOpacity(tulipModel, 0);
         tulipModel.visible = false;

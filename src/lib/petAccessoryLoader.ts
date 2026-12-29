@@ -2,202 +2,136 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getAccessoryById, type AccessoryMeta } from "./accessories";
 
-const LEG_BONE_NAMES = ["leg.F.L", "leg.F.R", "leg.B.L", "leg.B.R"];
-const EAR_BONE_NAMES = ["ear.L", "ear.R"];
-const BODY_BONE_NAME = "body";
+/**
+ * Dresses a 3D pet (hat, sneakers).
+ *
+ * Two things to know before changing this:
+ *  - GLTFLoader removes the dots from bone names: "leg.F.L" in the file is
+ *    "legFL" here. Always look bones up through findBone().
+ *  - Bones carry their own turn and scale, so every piece is placed in world
+ *    space first and then handed over with bone.attach(), which keeps it there.
+ */
+const FOOT_BONES = ["leg.F.L", "leg.F.R", "leg.B.L", "leg.B.R", "feet.L", "feet.R"];
 
-interface LoadedAccessory {
-  meta: AccessoryMeta;
-  scene: THREE.Object3D;
-}
+/** Where the hat sits, in pet heights from the middle of the pet's feet. */
+interface HatFit { y: number; z: number; width: number; pitch?: number }
+const DEFAULT_HAT: HatFit = { y: 0.9, z: 0.2, width: 0.7 };
+const HATS: Record<string, HatFit> = {
+  sparrow: { y: 0.81, z: 0.2, width: 0.68 },
+  chameleon: { y: 0.87, z: 0.5, width: 0.66, pitch: 0.25 },
+  colobus: { y: 0.81, z: 0.5, width: 0.68, pitch: 0.05 },
+  muskrat: { y: 0.82, z: 0.5, width: 0.8, pitch: 0.2 },
+  pudu: { y: 0.88, z: 0.33, width: 0.46 },
+  herring: { y: 0.58, z: 0.92, width: 0.6, pitch: 0.12 },
+  inkfish: { y: 0.86, z: -0.2, width: 0.42, pitch: -0.45 },
+  taipan: { y: 0.9, z: 0.52, width: 0.5, pitch: 0.1 },
+  hedgehog: { y: 0.74, z: 0.34, width: 0.8, pitch: 0.3 },
+};
 
-const cache = new Map<string, Promise<LoadedAccessory>>();
+const cache = new Map<string, Promise<THREE.Object3D>>();
 const loader = new GLTFLoader();
 
-function loadAccessoryScene(meta: AccessoryMeta): Promise<LoadedAccessory> {
+function loadAccessoryScene(meta: AccessoryMeta): Promise<THREE.Object3D> {
   const hit = cache.get(meta.id);
   if (hit) return hit;
-  const p = new Promise<LoadedAccessory>((resolve, reject) => {
-    loader.load(
-      meta.glbFile,
-      (gltf) => resolve({ meta, scene: gltf.scene }),
-      undefined,
-      reject
-    );
-  });
+  const p = loader.loadAsync(meta.glbFile).then((gltf) => gltf.scene);
+  p.catch(() => cache.delete(meta.id)); // a dropped connection must not stick
   cache.set(meta.id, p);
   return p;
 }
 
-// Every material on an accessory is flagged so PetLive's tint pass leaves it
-// alone; also enable transparency so the reveal fade-in works.
-function markAccessoryMaterials(root: THREE.Object3D) {
-  root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
+/** A copy with its own materials, so fading one pet never fades another. */
+function copyOf(source: THREE.Object3D) {
+  const copy = source.clone(true);
+  copy.traverse((o) => {
+    const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    // Clone the material so we can mutate opacity per-instance without
-    // affecting the cached shared material on other pets.
-    const original = mesh.material;
-    if (Array.isArray(original)) {
-      mesh.material = original.map((m) => {
-        const c = m.clone();
-        c.userData.noTint = true;
-        (c as THREE.MeshStandardMaterial).transparent = true;
-        return c;
-      });
-    } else if (original) {
-      const c = original.clone();
+    const own = (m: THREE.Material) => {
+      const c = m.clone();
       c.userData.noTint = true;
-      (c as THREE.MeshStandardMaterial).transparent = true;
-      mesh.material = c;
+      return c;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+  });
+  return copy;
+}
+
+const boxOf = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o);
+
+/** Wraps a piece so (0,0,0) is the middle of its underside and `width` is its size. */
+function fitted(source: THREE.Object3D, width: number) {
+  const piece = copyOf(source);
+  const size = boxOf(piece).getSize(new THREE.Vector3());
+  piece.scale.multiplyScalar(width / Math.max(size.x, size.z, 1e-4));
+  const box = boxOf(piece);
+  const c = box.getCenter(new THREE.Vector3());
+  piece.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
+  const holder = new THREE.Group();
+  holder.add(piece);
+  return holder;
+}
+
+function findBone(root: THREE.Object3D, name: string) {
+  return root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
+}
+
+/** Middle of the lowest part of the skin this bone moves: the bone itself sits up by the hip. */
+function pawOf(root: THREE.Object3D, bone: THREE.Object3D) {
+  const points: THREE.Vector3[] = [];
+  root.traverse((o) => {
+    const skin = o as THREE.SkinnedMesh;
+    if (!skin.isSkinnedMesh) return;
+    const index = skin.skeleton.bones.indexOf(bone as THREE.Bone);
+    const { position, skinIndex, skinWeight } = skin.geometry.attributes;
+    if (index < 0 || !skinIndex || !skinWeight) return;
+    for (let v = 0; v < position.count; v++) {
+      let weight = 0;
+      for (let k = 0; k < 4; k++) if (skinIndex.getComponent(v, k) === index) weight += skinWeight.getComponent(v, k);
+      if (weight > 0.5) points.push(skin.localToWorld(skin.getVertexPosition(v, new THREE.Vector3())));
     }
   });
+  if (!points.length) return bone.getWorldPosition(new THREE.Vector3());
+  const ys = points.map((p) => p.y);
+  const low = Math.min(...ys);
+  const cut = low + (Math.max(...ys) - low) * 0.2;
+  return new THREE.Box3().setFromPoints(points.filter((p) => p.y <= cut)).getCenter(new THREE.Vector3());
 }
 
-// Center at origin, scale so its widest horizontal axis matches targetWidth.
-function centerAndScale(node: THREE.Object3D, targetWidth: number) {
-  let box = new THREE.Box3().setFromObject(node);
-  const size = new THREE.Vector3();
-  box.getSize(size);
-  const width = Math.max(size.x, size.z, 1e-4);
-  const scale = targetWidth / width;
-  node.scale.multiplyScalar(scale);
-  // Recompute after scaling, then center.
-  box = new THREE.Box3().setFromObject(node);
-  const centre = new THREE.Vector3();
-  box.getCenter(centre);
-  node.position.sub(centre);
-}
-
-function findBone(root: THREE.Object3D, name: string): THREE.Object3D | null {
-  let hit: THREE.Object3D | null = null;
-  root.traverse((obj) => {
-    if (!hit && obj.name === name) hit = obj;
-  });
-  return hit;
-}
-
-/**
- * Attach accessories to a loaded pet. Returns a disposer.
- * Kept intentionally minimal — accessories are wholesale clones of the source
- * GLB, sized against the pet's own bounding box.
- */
-export async function attachAccessories(
-  petRoot: THREE.Object3D,
-  accessoryIds: string[]
-): Promise<() => void> {
-  if (accessoryIds.length === 0) return () => {};
-
-  const petBox = new THREE.Box3().setFromObject(petRoot);
-  const petSize = new THREE.Vector3();
-  petBox.getSize(petSize);
-  const petHeight = Math.max(petSize.y, 1e-4);
-  const petWidth = Math.max(petSize.x, petSize.z, petHeight);
-  // Deliberately generous sizes so accessories can't hide inside the pet
-  // mesh. Better too big than invisible.
-  const footWidth = petHeight * 0.42;
-  const headWidth = petWidth * 1.0;
-  console.log("[gift] attaching accessories:", accessoryIds, "petSize:", petSize);
-
+/** Call while the pet faces the camera and stands still. Returns a disposer. */
+export async function attachAccessories(petRoot: THREE.Object3D, accessoryIds: string[], petId = ""): Promise<() => void> {
   const added: THREE.Object3D[] = [];
-  const metas = accessoryIds
-    .map(getAccessoryById)
-    .filter((m): m is AccessoryMeta => !!m);
+  const metas = accessoryIds.map(getAccessoryById).filter((m): m is AccessoryMeta => !!m);
 
-  await Promise.all(
-    metas.map(async (meta) => {
-      try {
-        const loaded = await loadAccessoryScene(meta);
-        if (meta.slot === "feet") {
-          attachShoes(petRoot, loaded.scene, footWidth, added);
-        } else if (meta.slot === "head") {
-          attachHat(petRoot, loaded.scene, headWidth, added);
+  await Promise.all(metas.map(async (meta) => {
+    try {
+      const source = await loadAccessoryScene(meta);
+      petRoot.updateWorldMatrix(true, false);
+      petRoot.updateMatrixWorld(true); // this one also refreshes the skin, updateWorldMatrix doesn't
+      const box = boxOf(petRoot);
+      const height = Math.max(box.max.y - box.min.y, 1e-4);
+      if (meta.slot === "feet") {
+        for (const name of FOOT_BONES) {
+          const bone = findBone(petRoot, name);
+          if (!bone) continue;
+          const paw = pawOf(petRoot, bone);
+          const shoe = fitted(source, height * 0.34);
+          shoe.position.set(paw.x, box.min.y - height * 0.02, paw.z);
+          bone.attach(shoe);
+          added.push(shoe);
         }
-      } catch (err) {
-        console.error(`[accessories] failed to attach ${meta.id}`, err);
+      } else if (meta.slot === "head") {
+        const fit = HATS[petId] ?? DEFAULT_HAT;
+        const c = box.getCenter(new THREE.Vector3());
+        const hat = fitted(source, height * fit.width);
+        hat.position.set(c.x, box.min.y + height * fit.y, c.z + height * fit.z);
+        hat.rotation.x = fit.pitch ?? 0;
+        (findBone(petRoot, "head") ?? findBone(petRoot, "body") ?? petRoot).attach(hat);
+        added.push(hat);
       }
-    })
-  );
+    } catch (err) {
+      console.error(`[accessories] failed to attach ${meta.id}`, err);
+    }
+  }));
 
-  return () => {
-    added.forEach((n) => n.parent?.remove(n));
-  };
-}
-
-function attachShoes(
-  petRoot: THREE.Object3D,
-  sourceScene: THREE.Object3D,
-  footWidth: number,
-  added: THREE.Object3D[]
-) {
-  const foundBones: string[] = [];
-  LEG_BONE_NAMES.forEach((bone) => {
-    const target = findBone(petRoot, bone);
-    if (!target) return;
-    foundBones.push(bone);
-    const shoe = sourceScene.clone(true);
-    markAccessoryMaterials(shoe);
-    centerAndScale(shoe, footWidth);
-    const shoeBox = new THREE.Box3().setFromObject(shoe);
-    const shoeSize = new THREE.Vector3();
-    shoeBox.getSize(shoeSize);
-    // Push the shoe well below the bone — leg bones are usually inside the
-    // body mesh, so we need to extend clearly outside it.
-    shoe.position.y -= shoeSize.y * 1.2;
-    if (bone.startsWith("leg.B")) shoe.rotation.y = Math.PI;
-    target.add(shoe);
-    added.push(shoe);
-  });
-  console.log("[gift] shoes attached to bones:", foundBones);
-}
-
-function attachHat(
-  petRoot: THREE.Object3D,
-  sourceScene: THREE.Object3D,
-  headWidth: number,
-  added: THREE.Object3D[]
-) {
-  const body = findBone(petRoot, BODY_BONE_NAME) ?? petRoot;
-
-  // Head-anchor: midpoint of ear bones if present (hedgehog), otherwise the
-  // top of the body's world bounds (chameleon and anything else).
-  const anchor = new THREE.Object3D();
-  anchor.name = "HeadAnchor";
-  const earL = findBone(petRoot, EAR_BONE_NAMES[0]);
-  const earR = findBone(petRoot, EAR_BONE_NAMES[1]);
-  if (earL && earR) {
-    const posL = new THREE.Vector3();
-    const posR = new THREE.Vector3();
-    earL.getWorldPosition(posL);
-    earR.getWorldPosition(posR);
-    const mid = posL.clone().add(posR).multiplyScalar(0.5);
-    body.worldToLocal(mid);
-    anchor.position.copy(mid);
-  } else {
-    const bodyBox = new THREE.Box3().setFromObject(body);
-    const bodyCentre = new THREE.Vector3();
-    bodyBox.getCenter(bodyCentre);
-    const worldTop = new THREE.Vector3(
-      bodyCentre.x,
-      bodyBox.max.y,
-      bodyCentre.z
-    );
-    body.worldToLocal(worldTop);
-    anchor.position.copy(worldTop);
-  }
-  body.add(anchor);
-  added.push(anchor);
-
-  const hat = sourceScene.clone(true);
-  markAccessoryMaterials(hat);
-  centerAndScale(hat, headWidth);
-  const hatBox = new THREE.Box3().setFromObject(hat);
-  const hatSize = new THREE.Vector3();
-  hatBox.getSize(hatSize);
-  // Sit the hat well above the anchor so its brim clears the pet's head.
-  hat.position.y += hatSize.y * 0.8;
-  hat.rotation.x = -0.15;
-  anchor.add(hat);
-  added.push(hat);
-  console.log("[gift] hat attached, head anchor:", anchor.position.toArray());
+  return () => added.forEach((n) => n.removeFromParent());
 }

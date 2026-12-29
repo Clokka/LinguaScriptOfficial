@@ -7,16 +7,17 @@ import { useAuth } from "@/hooks/useAuth";
 import { GiftUnboxScene, type GiftUnboxHandle } from "@/components/pets/GiftUnboxScene";
 import { MagneticButton } from "@/components/landing/MagneticButton";
 import { DECK } from "@/lib/deck-colors";
+import { getPetById } from "@/lib/pets";
+import { useCookieGap } from "@/components/gift/useCookieGap";
+import { usePet } from "@/contexts/PetContext";
 
 /**
- * Pro + Chameleon giveaway (separate from the one-time chameleon gift).
+ * Pro + pet giveaway: the animal and extras come from the link (separate from the one-time chameleon gift).
  *
  * A single reusable link: unlimited people can claim it. The present opens for
- * everyone; keeping the chameleon + lifetime Pro requires an account. Claims are
+ * everyone; keeping the pet + lifetime Pro requires an account. Claims are
  * recorded in pro_chameleon_claims so admins can see every redeemer.
  */
-const PET_GLB = "/pets/Chameleon_Animations.glb";
-
 type RpcFn = (
   fn: string,
   args?: Record<string, unknown>,
@@ -34,12 +35,19 @@ export default function ProChameleonClaim() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
+  const { addToCollection, setActivePet } = usePet();
   const token = params.get("token") ?? "";
 
   const sceneRef = useRef<GiftUnboxHandle>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [label, setLabel] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [petId, setPetId] = useState("chameleon");
+  const [extras, setExtras] = useState<string[]>([]);
+  const cookieGap = useCookieGap(); // room for the cookie box, so it never covers the button
+  const [sceneReady, setSceneReady] = useState(false);
+  const pet = getPetById(petId) ?? getPetById("chameleon")!;
+  const name = pet.name.toLowerCase();
 
   const returnTo = `/pro-chameleon?token=${token}&claim=1`;
 
@@ -54,13 +62,15 @@ export default function ProChameleonClaim() {
         "preview_pro_chameleon_link",
         { _token: token },
       );
-      const row = data as { ok?: boolean; error?: string; label?: string | null } | null;
+      const row = data as { ok?: boolean; error?: string; label?: string | null; pet_id?: string; accessories?: string[] | null } | null;
       if (rpcError || !row?.ok) {
         setPhase("invalid");
         setError(ERROR_COPY[row?.error ?? ""] ?? rpcError?.message ?? "Something went wrong.");
         return;
       }
       setLabel(row.label ?? null);
+      setPetId(row.pet_id ?? "chameleon");
+      setExtras(row.accessories ?? []);
       setPhase("closed");
     })();
   }, [token]);
@@ -79,6 +89,8 @@ export default function ProChameleonClaim() {
       return;
     }
     setPhase("claimed");
+    void addToCollection(pet.id);
+    void setActivePet(pet.id); // the pet they just unwrapped is the one that keeps them company
     try {
       const confetti = (await import("canvas-confetti")).default;
       confetti({ particleCount: 160, spread: 90, origin: { y: 0.5 } });
@@ -100,14 +112,19 @@ export default function ProChameleonClaim() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user, token, phase === "loading"]);
 
+  // Claimed straight after sign-in: open the box, so the pet is there and not a shut present.
+  useEffect(() => {
+    if (phase === "claimed" && sceneReady) sceneRef.current?.open();
+  }, [phase, sceneReady]);
+
   const open = () => {
-    if (phase !== "closed") return;
+    if (phase !== "closed" || !sceneReady) return; // opening before the pet has loaded shows an empty box
     setPhase("opening");
     sceneRef.current?.open?.();
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-6" style={{ paddingBottom: 24 + cookieGap }}>
       <div className="absolute inset-0 bg-gradient-hero pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-md text-center">
@@ -138,7 +155,7 @@ export default function ProChameleonClaim() {
               {label ?? "A gift for you"}
             </p>
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.1] mb-4 text-foreground">
-              The chameleon + lifetime Pro.
+              The {name} + lifetime Pro.
               <br />
               <span style={{ color: DECK.green }}>Both free.</span>
             </h1>
@@ -153,8 +170,14 @@ export default function ProChameleonClaim() {
             >
               <GiftUnboxScene
                 ref={sceneRef}
-                petGlb={PET_GLB}
+                petGlb={pet.glbFile}
+                accessories={extras.filter((e) => e !== "flowers")}
+                showFlowers={extras.includes("flowers")}
+                calm
+                petYaw={0.5}
+                flatPet={`/pets/thumbs/${pet.id}.webp`}
                 size={300}
+                onReady={() => setSceneReady(true)}
                 onOpenComplete={() => setPhase((p) => (p === "opening" ? "opened" : p))}
               />
             </div>
@@ -164,10 +187,11 @@ export default function ProChameleonClaim() {
                 <motion.div key="cta" exit={{ opacity: 0, y: -8 }}>
                   <MagneticButton
                     onClick={open}
-                    className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B]"
+                    disabled={!sceneReady}
+                    className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B] disabled:opacity-60"
                     style={{ backgroundColor: DECK.green }}
                   >
-                    Open your gift
+                    {sceneReady ? "Open your gift" : "One second…"}
                   </MagneticButton>
                 </motion.div>
               )}
@@ -180,8 +204,7 @@ export default function ProChameleonClaim() {
                   className="space-y-3"
                 >
                   <p className="text-muted-foreground">
-                    Get Pro <span className="text-foreground font-semibold">and</span> the chameleon
-                    for free — click here.
+                    Get Pro <span className="text-foreground font-semibold">and</span> the {name} for free.
                   </p>
                   <MagneticButton
                     onClick={() =>
@@ -197,7 +220,7 @@ export default function ProChameleonClaim() {
                     {phase === "claiming"
                       ? "Unlocking…"
                       : user
-                        ? "Claim Pro + my chameleon"
+                        ? `Claim Pro + my ${name}`
                         : "Create a free account to claim"}
                   </MagneticButton>
                   <p className="text-xs text-muted-foreground">
@@ -217,7 +240,7 @@ export default function ProChameleonClaim() {
                     <Crown className="w-3.5 h-3.5" /> Pro member
                   </div>
                   <p className="text-lg font-semibold" style={{ color: DECK.green }}>
-                    Lifetime Pro unlocked and the chameleon is yours.
+                    Lifetime Pro unlocked and the {name} is yours.
                   </p>
                   <MagneticButton
                     onClick={() => navigate("/discover")}

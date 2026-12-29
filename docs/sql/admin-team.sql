@@ -157,15 +157,7 @@ CREATE POLICY "campaigns tick reads pro gift links" ON public.pro_gift_links FOR
 DROP POLICY IF EXISTS "campaigns tick manages chameleon links" ON public.pro_chameleon_links;
 CREATE POLICY "campaigns tick manages chameleon links" ON public.pro_chameleon_links FOR ALL TO authenticated
   USING (public.can_open('campaigns')) WITH CHECK (public.can_open('campaigns'));
-CREATE OR REPLACE FUNCTION public.create_pro_chameleon_link(_label text DEFAULT NULL)
-RETURNS json LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE _token text;
-BEGIN
-  IF NOT public.can_open('campaigns') THEN RETURN json_build_object('error', 'not_admin'); END IF;
-  _token := replace(gen_random_uuid()::text, '-', '') || substr(md5(gen_random_uuid()::text), 1, 8);
-  INSERT INTO public.pro_chameleon_links (token, label, created_by) VALUES (_token, NULLIF(btrim(_label), ''), auth.uid());
-  RETURN json_build_object('token', _token);
-END $$;
+-- create_pro_chameleon_link now lives in docs/sql/gift-pets.sql (it takes an animal and extras).
 CREATE OR REPLACE FUNCTION public.create_pro_gift_link(_days integer DEFAULT NULL, _note text DEFAULT NULL)
 RETURNS json LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE _token text;
