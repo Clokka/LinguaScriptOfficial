@@ -44,7 +44,8 @@ async function toDataUrl(file: File, max = 1600): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.85);
 }
 
-export function ScanPageButton({ onSaved, className }: { onSaved?: () => void; className?: string }) {
+/** `row`: a plain list row for the black Words page. */
+export function ScanPageButton({ onSaved, className, row }: { onSaved?: () => void; className?: string; row?: boolean }) {
   const { user } = useAuth();
   const { award } = useXp();
   const { learningLanguage } = useLanguage();
@@ -111,15 +112,16 @@ export function ScanPageButton({ onSaved, className }: { onSaved?: () => void; c
 
   return (
     <>
-      <Button variant="outline" onClick={pick} className={className}>
+      {row ? <button type="button" onClick={pick}><span>Scan a page</span></button> : <Button variant="outline" onClick={pick} className={className}>
         <Camera className="w-4 h-4 mr-2" /> Scan a page
-      </Button>
+      </Button>}
       <input
         ref={input}
         type="file"
         accept="image/*"
         capture="environment"
         className="hidden"
+        style={{ display: "none" }}
         onChange={(e) => onFile(e.target.files?.[0])}
       />
       <Dialog open={open} onOpenChange={(v) => !busy && setOpen(v)}>

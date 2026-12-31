@@ -50,3 +50,12 @@ export function filmCoverage(shares: Map<string, number>, rows: CoverageRow[]): 
   }
   return { known: Math.min(100, known), decks: Math.min(100, decks), weekGain: known >= 1 ? knownWeek : decksWeek };
 }
+
+export interface TopWord { r: number; w: string; m?: string }
+const TOP_FILES: Record<string, string> = { ...FILES, ja: "ja", zh: "zh_cn" };
+/** The most used words of a language, in order, with their meaning in English. Empty when we have no list. */
+export async function topWords(lang: string, n = 300): Promise<TopWord[]> {
+  const load = TOP_FILES[lang] && lists[`../data/wordlists/${TOP_FILES[lang]}.json`];
+  if (!load) return [];
+  try { return ((await load()) as { words: TopWord[] }).words.slice(0, n); } catch { return []; }
+}
