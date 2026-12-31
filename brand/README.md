@@ -151,3 +151,11 @@ built yet.
   models in `public/pets`. Look: Nunito, mint `#D9F5E1`, cream `#FFF3C9`, peach
   `#FFE3D3`, gold `#FFD54A`, a white road with a dotted green line. Red, orange
   and green only colour words (and the chameleon showing a word's state).
+
+## The black look (Rowan, 31 Dec 2026)
+Black is the main look again. `/discover` has it first; other pages follow once Rowan has seen pictures of them.
+- Background `#09090B`, cards `#18181B`, hairlines `#2B2B30` / `#3A3A40`, text white, softer text `#C9CDD2`.
+- Green `#34C759` is for the main button and known words. White is for the second button and the picked pill.
+- Red, orange and gold describe words only, never decoration. Yellow is never a background.
+- Words to listen for before a film are always circled in orange `#FF8A00`: learn them, then hear them in the film, then build a LinguaScript with them.
+- Nunito and the 3D chameleon stay.
