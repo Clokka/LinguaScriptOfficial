@@ -60,6 +60,11 @@
     .line { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
     .line b { font-size: 14px; font-weight: 700; }
     .line .lead { font-size: 12px; margin-top: 4px; }
+    .more { margin-top: 12px; }
+    .more summary { color: var(--green); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .more .lead { font-size: 12px; margin-top: 12px; }
+    .more .langs { margin-top: 6px; }
+    #ring-sizes .lang-btn { padding: 8px 10px; }
     .dots { display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; font-weight: 600; }
     .dots i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
     .line .ring-demo { margin-right: 4px; }
@@ -123,6 +128,25 @@
         <div><b id="rings-label"><span class="ring-demo">Circle</span> common words</b><p class="lead" id="rings-text">50 words you haven’t saved yet</p></div>
         <button class="switch" id="rings-switch" type="button" role="switch" aria-checked="true" aria-labelledby="rings-label"></button>
       </div>
+      <details class="more" id="ring-more">
+        <summary>More options</summary>
+        <p class="lead">What to highlight</p>
+        <div class="langs" id="ring-modes">
+          <button class="lang-btn" data-v="common" type="button">Common words</button>
+          <button class="lang-btn" data-v="both" type="button">My words + common words</button>
+          <button class="lang-btn" data-v="unknown" type="button">Every unknown word</button>
+        </div>
+        <div id="ring-many">
+          <p class="lead">How many common words</p>
+          <div class="langs" id="ring-sizes">
+            <button class="lang-btn" data-v="50" type="button">50</button>
+            <button class="lang-btn" data-v="100" type="button">100</button>
+            <button class="lang-btn" data-v="200" type="button">200</button>
+            <button class="lang-btn" data-v="500" type="button">500</button>
+            <button class="lang-btn" data-v="1000" type="button">1000</button>
+          </div>
+        </div>
+      </details>
       <div class="switch-row line">
         <div><b id="always-label">On websites too</b><p class="lead" id="always-text">Now it’s only in films and videos</p></div>
         <button class="switch" id="always-switch" type="button" role="switch" aria-checked="false" aria-labelledby="always-label"></button>

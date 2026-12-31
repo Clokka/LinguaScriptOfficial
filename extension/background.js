@@ -494,7 +494,8 @@ async function getCommonWords(lang) {
   return words;
 }
 
-async function getRingPool(language) {
+// size = how many common words to circle at once (50 by default, chosen in the pop-up).
+async function getRingPool(language, size = RING_STEP) {
   const session = await getValidSession().catch(() => null);
   let lang = String(language || '').toLowerCase();
   let deck = new Map();
@@ -508,7 +509,7 @@ async function getRingPool(language) {
   // The current deck: the block of 50 holding the most frequent unsaved word.
   const first = common.find((c) => !deck.has(c.word));
   if (!first) return { ok: true, words: [], language: lang, band: 0, left: 0, done: common.length > 0 };
-  const band = Math.ceil(first.rank / RING_STEP) * RING_STEP;
+  const band = Math.max([50, 100, 200, 500, 1000].includes(Number(size)) ? Number(size) : RING_STEP, Math.ceil(first.rank / RING_STEP) * RING_STEP);
   const inBand = common.filter((c) => c.rank <= band);
   const words = inBand.filter((c) => !deck.has(c.word)).map((c) => c.word);
   return { ok: true, words, language: lang, band, left: words.length, total: inBand.length };
@@ -916,7 +917,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     // The next common words to ring for this language.
     case 'GET_RING_POOL':
-      return reply(getRingPool(msg.language), sendResponse);
+      return reply(getRingPool(msg.language, msg.size), sendResponse);
 
     case 'AFTER_SAVE':
       return reply(afterSave(msg.language, msg.word), sendResponse);

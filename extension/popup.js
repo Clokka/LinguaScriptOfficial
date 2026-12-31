@@ -230,13 +230,32 @@ init();
 // "Circle common words": the current Common Words deck (Top 50, 100, 150…) is
 // circled in videos. ls-core.js writes ls_ring_status so we can say which deck.
 async function showRings() {
-  const { ls_rings: on = true, ls_ring_status: st } = await chrome.storage.local.get(['ls_rings', 'ls_ring_status']);
+  const { ls_rings: on = true, ls_ring_status: st, ls_ring_mode: mode = 'both', ls_ring_size: size = 50 } =
+    await chrome.storage.local.get(['ls_rings', 'ls_ring_status', 'ls_ring_mode', 'ls_ring_size']);
+  const every = mode === 'unknown';
   $('rings-switch').setAttribute('aria-checked', String(on !== false));
+  $('ring-more').classList.toggle('hidden', on === false);
+  $('ring-many').classList.toggle('hidden', every);
+  document.querySelectorAll('#ring-modes .lang-btn').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
+  document.querySelectorAll('#ring-sizes .lang-btn').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === Number(size)));
   const text = $('rings-text');
-  if (on !== false && st?.done) text.textContent = 'You’ve saved every common word';
-  else if (on !== false && st?.left) text.textContent = `${st.left} word${st.left === 1 ? '' : 's'} left in the top ${st.band}`;
-  else text.textContent = '50 words you haven’t saved yet';
+  if (on === false) text.textContent = 'Off. Only your saved words are in colour';
+  else if (every) text.textContent = 'Every word you haven’t saved yet';
+  else if (st?.done) text.textContent = 'You’ve saved every common word';
+  else if (st?.left && st.band >= size) text.textContent = `${st.left} word${st.left === 1 ? '' : 's'} left in the top ${st.band}`;
+  else text.textContent = `The top ${size} words you haven’t saved yet`;
 }
+document.querySelectorAll('#ring-modes .lang-btn').forEach((b) => b.addEventListener('click', async () => {
+  await chrome.storage.local.set({ ls_ring_mode: b.dataset.v });
+  showRings();
+}));
+document.querySelectorAll('#ring-sizes .lang-btn').forEach((b) => b.addEventListener('click', async () => {
+  // The old count belongs to the old size; an open film or website writes the new one.
+  await chrome.storage.local.remove('ls_ring_status');
+  await chrome.storage.local.set({ ls_ring_size: Number(b.dataset.v) });
+  showRings();
+}));
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.ls_ring_status) showRings(); });
 $('rings-switch').addEventListener('click', async () => {
   const on = $('rings-switch').getAttribute('aria-checked') !== 'true';
   await chrome.storage.local.set({ ls_rings: on });

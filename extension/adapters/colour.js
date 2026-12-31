@@ -3,7 +3,7 @@
 // The same two things as in films, so there is one rule to learn:
 //   • your saved words in their colours (red, orange, green, gold)
 //   • the next 50 common words you haven't saved (GET_RING_POOL), if "Circle common words" (ls_rings)
-//     is on. Each one is marked once on a page, so a page never turns into a wall of orange.
+//     is on, with the same extra options (ls_ring_mode, ls_ring_size). Each one is marked once on a page, so a page never turns into a wall of orange.
 //
 // Uses the CSS Custom Highlight API: the page is never rewritten. That can't draw a ring, so common
 // words get a soft orange background here. Nothing is ever underlined. A click opens the word's card.
@@ -19,7 +19,7 @@
   const DARK_TEXT = { red: '#FF3B30', orange: '#FF8A00', green: '#34C759', gold: '#FFD54A' }; // on dark pages
   const LIGHT_TEXT = { red: '#D92B21', orange: '#C05F00', green: '#34C759', gold: '#B07A00' }; // on light pages
   let on = false, observer = null, timer = null, poll = null;
-  let commonSet = new Set();
+  let commonSet = new Set(), mode = 'both';
   let bg = new WeakMap();
 
   const css = [
@@ -60,8 +60,8 @@
 
   // Which highlight a word gets, or null. Deck words win over common words.
   function kindOf(word, norm, deckState) {
-    if (deckState) return 'deck';
-    if (commonSet.has(norm)) return 'top';
+    if (deckState) return mode === 'common' ? null : 'deck';
+    if (commonSet.has(norm) || (mode === 'unknown' && norm.length > 1)) return 'top';
     return null;
   }
 
@@ -98,9 +98,10 @@
 
   // The same common words the films circle. Saving one takes it off the list.
   async function loadCommon() {
-    const { ls_rings: rings = true } = await chrome.storage.local.get('ls_rings');
+    const { ls_rings: rings = true, ls_ring_mode = 'both', ls_ring_size: size = 50 } = await chrome.storage.local.get(['ls_rings', 'ls_ring_mode', 'ls_ring_size']);
+    mode = rings === false ? 'both' : ls_ring_mode;
     const res = rings === false ? null : await new Promise((r) => {
-      try { chrome.runtime.sendMessage({ type: 'GET_RING_POOL', language: C.learningLang }, (x) => r(chrome.runtime.lastError ? null : x)); }
+      try { chrome.runtime.sendMessage({ type: 'GET_RING_POOL', language: C.learningLang, size }, (x) => r(chrome.runtime.lastError ? null : x)); }
       catch { r(null); }
     });
     commonSet = new Set((res?.ok && res.words) || []);
@@ -163,7 +164,7 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes.ls_always) changes.ls_always.newValue ? start() : stop();
-    if (on && (changes.ls_rings || changes.ls_ring_status)) loadCommon().then(schedule);
+    if (on && (changes.ls_rings || changes.ls_ring_mode || changes.ls_ring_size || changes.ls_ring_status)) loadCommon().then(schedule);
   });
   chrome.storage.local.get('ls_always', ({ ls_always }) => { if (ls_always) start(); });
 })();
