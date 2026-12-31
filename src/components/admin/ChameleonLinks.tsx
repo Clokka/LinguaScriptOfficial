@@ -102,7 +102,9 @@ export function ChameleonLinks() {
   };
 
   const toggle = async (row: LinkRow) => {
-    await (supabase as unknown as {
+    // Pause sits next to Copy, so a slip of the thumb used to switch a brand new link off without a word.
+    if (row.active && !window.confirm("Pause this link? People who open it will see that the giveaway has ended.")) return;
+    const { error } = await (supabase as unknown as {
       from: (t: string) => {
         update: (v: Record<string, unknown>) => {
           eq: (c: string, v: string) => Promise<{ error: unknown }>;
@@ -112,6 +114,9 @@ export function ChameleonLinks() {
       .from("pro_chameleon_links")
       .update({ active: !row.active })
       .eq("id", row.id);
+    toast(error
+      ? { title: "That didn't save. Please try again.", variant: "destructive" }
+      : { title: row.active ? "Link paused" : "Link is on again" });
     void load();
   };
 
@@ -172,10 +177,11 @@ export function ChameleonLinks() {
                       {l.label ?? giftName(l.pet_id, l.accessories)}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
+                      {!l.active && <b className="text-destructive">Paused, nobody can open it · </b>}
                       {[proGiftName(l.days ?? null), l.label && giftName(l.pet_id, l.accessories)].filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  <Button variant="outline" size="sm" className="gap-1" onClick={() => copy(l.token)}>
+                  <Button variant="outline" size="sm" className="gap-1" disabled={!l.active} onClick={() => copy(l.token)}>
                     {copied === l.token ? (
                       <>
                         <Check className="w-3.5 h-3.5" /> Copied
