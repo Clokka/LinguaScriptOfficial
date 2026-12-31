@@ -1,164 +1,72 @@
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, Gift, Check } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { PETS, getPetById } from "@/lib/pets";
-import { PetCard } from "./PetCard";
-import { PetViewer } from "./PetViewer";
-import { GiftPetModal } from "./GiftPetModal";
+// My animals: pick the animal that is your picture everywhere. Black look, no live 3D (see PetHello).
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { usePet } from "@/contexts/PetContext";
+import { levelColour } from "@/lib/chameleonLevel";
+import { PETS, getPetById, unlockLabel } from "@/lib/pets";
+import { GiftPetModal } from "./GiftPetModal";
+import { PetHello, helloPicture } from "./PetHello";
+import "./pets.css";
 
 interface PetGalleryProps {
   open: boolean;
   onClose: () => void;
+  /** The learner's level, for the chameleon's colour. */
+  level?: string;
 }
 
-export function PetGallery({ open, onClose }: PetGalleryProps) {
+export function PetGallery({ open, onClose, level = "a1" }: PetGalleryProps) {
   const { activePet, setActivePet, petCollection } = usePet();
-  const [selected, setSelected] = useState<string | null>(activePet);
-  const [giftingPet, setGiftingPet] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState(activePet ?? "chameleon");
+  const [hello, setHello] = useState(0);
+  const [gifting, setGifting] = useState(false);
 
-  const selectedPetMeta = selected ? getPetById(selected) : null;
-  const selectedOwned = selected ? petCollection.includes(selected) : false;
+  useEffect(() => { if (open) { setPicked(activePet ?? "chameleon"); setHello(0); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleChoose = async () => {
-    if (!selected || !selectedOwned) return;
-    setSaving(true);
-    await setActivePet(selected);
-    setSaving(false);
-    onClose();
-  };
+  const tone = levelColour(level);
+  const pet = getPetById(picked) ?? getPetById("chameleon")!;
+  const mine = petCollection.includes(pet.id), active = pet.id === activePet;
+  const pets = [...PETS].sort((a, b) => Number(petCollection.includes(b.id)) - Number(petCollection.includes(a.id)));
+
+  const tap = (id: string) => { setPicked(id); setHello((n) => (petCollection.includes(id) ? n + 1 : 0)); };
+  const choose = async () => { await setActivePet(pet.id); toast(`${pet.name} is your picture now.`); onClose(); };
 
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-w-3xl w-full glass-panel-strong p-0 overflow-hidden max-h-[90vh]">
-          <div className="flex flex-col h-full max-h-[90vh]">
-            {/* Header */}
-            <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/50 flex-shrink-0">
-              <DialogTitle className="flex items-center gap-2 text-foreground text-lg">
-                <span>🐾</span> My Pet Collection
-              </DialogTitle>
-              <p className="text-sm text-muted-foreground mt-1">
-                Choose your companion. They'll celebrate every milestone with you.
-              </p>
-            </DialogHeader>
+        <DialogContent className="pt-box">
+          <DialogTitle className="pt-h">My animals</DialogTitle>
+          <DialogDescription className="pt-s">You have {petCollection.filter((id) => getPetById(id)).length} of {PETS.length}</DialogDescription>
 
-            <div className="flex flex-1 overflow-hidden">
-              {/* Pet grid */}
-              <div className="flex-1 overflow-y-auto p-4">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {PETS.map((pet) => (
-                    <PetCard
-                      key={pet.id}
-                      pet={pet}
-                      owned={petCollection.includes(pet.id)}
-                      active={activePet === pet.id}
-                      onSelect={() => setSelected(pet.id)}
-                    />
-                  ))}
-                </div>
-              </div>
+          <div className="pt-top">
+            <button type="button" className={mine ? "" : "no"} disabled={!mine} aria-label={`Say hello to ${pet.name}`} onClick={() => setHello((n) => n + 1)}>
+              <PetHello petId={pet.id} tone={tone} hello={mine ? hello : 0} />
+            </button>
+            <h3>{pet.name}</h3>
+            <p>{mine ? pet.description : unlockLabel(pet.unlock)}</p>
+            {mine && !active && <button type="button" className="pt-go" onClick={choose}>Choose {pet.name}</button>}
+            {active && <span className="pt-on">This is your picture</span>}
+            {mine && <button type="button" className="pt-gift" onClick={() => setGifting(true)}>Give a friend this animal</button>}
+          </div>
 
-              {/* Preview panel (desktop) */}
-              <AnimatePresence>
-                {selectedPetMeta && (
-                  <motion.div
-                    key={selectedPetMeta.id}
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 20 }}
-                    className="hidden sm:flex w-56 flex-shrink-0 flex-col items-center border-l border-border/50 p-5 gap-4"
-                  >
-                    <div className="text-center">
-                      <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Preview</p>
-                      <p className="font-semibold text-foreground">{selectedPetMeta.name}</p>
-                    </div>
-
-                    {selectedOwned ? (
-                      <PetViewer
-                        glbFile={selectedPetMeta.glbFile}
-                        animation="Idle"
-                        size={160}
-                        autoRotate
-                        cameraControls
-                      />
-                    ) : (
-                      <div className="w-40 h-40 flex items-center justify-center text-6xl opacity-30">
-                        {selectedPetMeta.emoji}
-                      </div>
-                    )}
-
-                    <p className="text-xs text-muted-foreground text-center leading-relaxed">
-                      {selectedPetMeta.description}
-                    </p>
-
-                    {selectedOwned && selected !== activePet && (
-                      <Button
-                        variant="hero"
-                        size="sm"
-                        className="w-full gap-1.5"
-                        onClick={handleChoose}
-                        disabled={saving}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        Choose {selectedPetMeta.name}
-                      </Button>
-                    )}
-
-                    {selectedOwned && selected === activePet && (
-                      <div className="flex items-center gap-1.5 text-primary text-xs font-medium">
-                        <Check className="w-3.5 h-3.5" />
-                        Active companion
-                      </div>
-                    )}
-
-                    {selectedOwned && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full gap-1.5 text-muted-foreground"
-                        onClick={() => setGiftingPet(selected)}
-                      >
-                        <Gift className="w-3.5 h-3.5" />
-                        Gift {selectedPetMeta.name}
-                      </Button>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Footer CTA */}
-            <div className="px-6 py-4 border-t border-border/50 flex-shrink-0 flex items-center justify-between gap-3">
-              <Button variant="outline" onClick={onClose}>
-                <X className="w-4 h-4 mr-1.5" /> Close
-              </Button>
-              {selectedPetMeta && selectedOwned && selected !== activePet && (
-                <Button variant="hero" className="gap-1.5 sm:hidden" onClick={handleChoose} disabled={saving}>
-                  <Check className="w-4 h-4" />
-                  Choose {selectedPetMeta.name}
-                </Button>
-              )}
-            </div>
+          <div className="pt-grid">
+            {pets.map((p) => {
+              const own = petCollection.includes(p.id);
+              return (
+                <button type="button" key={p.id} className={own ? "" : "no"} aria-pressed={p.id === pet.id} onClick={() => tap(p.id)}
+                  aria-label={own ? `${p.name}${p.id === activePet ? ", your picture" : ""}` : `${p.name}, locked. ${unlockLabel(p.unlock)}`}>
+                  <img src={`${helloPicture(p.id, tone)}-still.webp`} alt="" width={240} height={240} />
+                  <b>{p.name}</b>
+                  {!own && <small>{unlockLabel(p.unlock)}</small>}
+                  {p.id === activePet && <i aria-hidden />}
+                </button>
+              );
+            })}
           </div>
         </DialogContent>
       </Dialog>
-
-      {giftingPet && (
-        <GiftPetModal
-          open={!!giftingPet}
-          onClose={() => setGiftingPet(null)}
-          petId={giftingPet}
-        />
-      )}
+      {gifting && <GiftPetModal open onClose={() => setGifting(false)} petId={pet.id} />}
     </>
   );
 }

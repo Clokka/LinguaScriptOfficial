@@ -76,11 +76,11 @@ npx @gltf-transform/cli optimize models/chameleon-base.glb models/chameleon-opti
 Then copy the optimised file into `public/pets/` (or `public/brand/`) for the app.
 
 ### Companion pets (already in the app)
-Rendered via `<model-viewer>` (loaded from CDN in `index.html`); 200–450 KB each,
+Shown as pictures in the app; the 3D files are 200–450 KB each,
 stored in `public/pets/`:
 `Colobus, Gecko, Herring, Inkfish, Muskrat, Pudu, Sparrow, Taipan`
-(`*_Animations.glb`). Animation names: `Idle, Wave, Happy, Dance, Celebrate,
-Sleep, Excited` (see `src/components/pets/PetViewer.tsx`).
+(`*_Animations.glb`). Animation names: `Idle_A, Clicked, Bounce, Jump, Swim` and
+others (see "When an animal moves" below).
 
 ---
 
@@ -106,7 +106,7 @@ brand/
 | Website subtitle overlay | `src/components/SubtitleOverlay.tsx` (`DECK_COLORS`) |
 | Extension word colours (Netflix + YouTube) | `extension/ls-core.js` (`Deck.PALETTE`), used by `extension/adapters/netflix.js` and `extension/adapters/youtube.js` |
 | Extension review-ladder check | `extension/background.js` (`deckState()`), checked against `packages/core/src/review.ts` by `npm run test:review` |
-| Pet rendering | `src/components/pets/PetViewer.tsx`, `PetLive.tsx`, `PetCelebration.tsx` |
+| Pet rendering | `src/components/pets/PetHello.tsx` (pictures), `PetLive.tsx`, `PetCelebration.tsx` |
 | Chameleon mascot (2D, SVG) | `src/components/ChameleonMascot.tsx`, `public/logo.svg` / `favicon.svg` |
 | Chameleon in 3D | `src/components/landing/Chameleon3D.tsx` (hue-rotates the rigged `/pets/Chameleon_Animations.glb` model — see §3) |
 | Landing mascot demo | `src/components/LandingChameleonDemo.tsx` (`/mascot/chameleon.png`) |
@@ -170,3 +170,11 @@ Black is the main look again. `/discover` has it first; other pages follow once 
 - `/build` sends people to `/flashcards`, and the Words page shows steps 1 and 2 only. Everyone's saved LinguaScripts stay in the `linguascripts` table.
 - Why: it felt glitchy, like filling in a phrase, and the chameleon did nothing. Don't bring back finishing a phrase or dragging words together.
 - What it should be about: the colour changing. When someone has seen a word enough times, a LinguaScript helps them remember it.
+
+## When an animal moves (31 Dec 2026)
+
+- An animal stands still until the learner does something. Then it makes one move, about a second long, and is still again. No loops, no slow spinning, no floating.
+- My animals (`src/components/pets/PetGallery.tsx`): tap an animal and it says hello once (the `Clicked` move, `Swim` for the herring). Locked animals never move.
+- Pictures, not live 3D: `public/pets/hello/<name>-still.webp` (7 KB) and `<name>.webp` (16 small pictures side by side, about 95 KB, loaded only when tapped).
+- The clip names in the .glb files are `Idle_A`, `Clicked`, `Bounce` and so on. There is no `Idle`: asking for it plays the first clip, `Attack`, on repeat. That was the old bouncing.
+- With "less motion" switched on in the phone, animals only change picture.
