@@ -20,6 +20,8 @@ One click: everything in `sites.js` (Stremio Web, TikTok, Dailymotion, Vimeo, Pr
 
 Why the catcher matters: **Crunchyroll paints anime subtitles on a canvas**, so before this there was no text to read. Now the `.ass` file it downloads is read instead. This was checked in Chromium with the real extension: canvas subtitles became tappable words and followed the video clock.
 
+**Disney+** (2.3.0): the video sits in the open shadow root of `<disney-web-player>` and the subtitles in the one of `<timed-text-override-region>`. The subtitles arrive as many tiny files, so the caught file is never the current line. `cueSelector` in `sites.js` makes the adapter read the lines from the page instead, and `SubtitleShield` hides Disney's own lines inside the shadow root. One click ("Turn on here") because a new built-in site would switch the extension off for everyone until they approve it again. Tested on a copy of the player's structure, not yet on a real Disney+ account.
+
 ### Add a site
 1. Add an entry to `SITES` in `extension/sites.js` (origins for the page and its player iframe).
 2. If subtitles are drawn as HTML, add their selector to `subtitleSelectors`.

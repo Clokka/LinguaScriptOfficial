@@ -964,19 +964,26 @@
   //   2. Restore them the moment our overlay is empty, on error, or on teardown.
   //   3. A watchdog un-hides if no content has been shown for a few seconds, so
   //      an orphaned hide-style can never strand the viewer with a blank screen.
-  function SubtitleShield(selector) {
-    let styleEl = null, hidden = false, lastContentTs = 0, watchdog = null;
+  // getRoots(): the document plus any open shadow roots. A style in the page
+  // can't reach inside those (Disney+), so each one gets its own.
+  function SubtitleShield(selector, getRoots = () => [document]) {
+    let hidden = false, lastContentTs = 0, watchdog = null;
+    const styled = new Map();
     function hide() {
-      if (hidden) return;
-      styleEl = document.getElementById('ls-native-hide') || document.createElement('style');
-      styleEl.id = 'ls-native-hide';
-      styleEl.textContent = `${selector} { visibility: hidden !important; }`;
-      document.head.appendChild(styleEl);
+      for (const root of getRoots()) {
+        if (styled.get(root)?.isConnected) continue;
+        const styleEl = document.createElement('style');
+        styleEl.className = 'ls-native-hide';
+        styleEl.textContent = `${selector} { visibility: hidden !important; }`;
+        (root.head || root).appendChild(styleEl);
+        styled.set(root, styleEl);
+      }
       hidden = true;
     }
     function show() {
-      document.getElementById('ls-native-hide')?.remove();
-      styleEl = null; hidden = false;
+      styled.forEach((el) => el.remove());
+      styled.clear();
+      hidden = false;
     }
     function noteContent() { lastContentTs = Date.now(); hide(); }
     // stillShowing(): our overlay is on screen with the current line, so a
@@ -1102,8 +1109,11 @@
       if (!visible || LineHold.held()) return; // frozen while the learner selects the line
       const text = getText();
       if (!text) {
-        clearTimeout(clearDebounce);
+        // Already waiting: don't start again, or a source we ask 4 times a
+        // second would never clear the last line.
+        if (clearDebounce) return;
         clearDebounce = setTimeout(() => {
+          clearDebounce = null;
           if (!getText()) {
             clearOverlay();
             if (autoPause) { const v = getVideo(); if (v && !v.paused) v.pause(); }
@@ -1111,7 +1121,7 @@
         }, 400);
         return;
       }
-      clearTimeout(clearDebounce);
+      clearTimeout(clearDebounce); clearDebounce = null;
       try {
         const overlay = document.getElementById('ls-overlay'); if (overlay) overlay.style.opacity = '1';
         renderPrimary(text);
@@ -1144,7 +1154,7 @@
       stop() {
         observer?.disconnect(); observer = null;
         document.removeEventListener('ls-line-release', onChange);
-        clearTimeout(clearDebounce); clearTimeout(translateDebounce);
+        clearTimeout(clearDebounce); clearDebounce = null; clearTimeout(translateDebounce);
         shield.stop(); shield.show();
         lines.length = 0; current = -1; listEl = null; lastPrimary = null; lastSecondarySource = null;
       },
@@ -1183,7 +1193,10 @@
   const LAYERS = ['ls-overlay', 'ls-controls', 'ls-panel', 'ls-card', 'ls-toast', 'ls-goal-card'];
   function layerHost() {
     const fs = document.fullscreenElement;
-    return fs && fs !== document.documentElement ? fs : document.body;
+    if (!fs || fs === document.documentElement) return document.body;
+    // A player made of a shadow root only draws children that have a slot.
+    if (fs.shadowRoot && !fs.shadowRoot.querySelector('slot:not([name])')) fs.shadowRoot.appendChild(document.createElement('slot'));
+    return fs;
   }
   // How far above the bottom our bar sits when the site's own controls are showing.
   // 64px clears YouTube's controls; Netflix's taller bar is measured and raises it.

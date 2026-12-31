@@ -13,6 +13,9 @@
 //   genericDom       — also try the generic [class*=subtitle] selectors
 //                      (off where those match the wrong thing, e.g. TikTok
 //                      descriptions)
+//   cueSelector      — read the subtitles only from these pieces on the page,
+//                      never from caught files (Disney+ sends its subtitles in
+//                      tiny files, so the newest one is not the current line)
 //   videoId()        — which video is playing, for feeds with many videos
 //   note             — what to tell the learner
 //
@@ -82,8 +85,12 @@
     {
       id: 'disneyplus', name: 'Disney+',
       origins: ['https://www.disneyplus.com/*'],
-      subtitleSelectors: ['.dss-subtitle-renderer-cue-window', '.dss-subtitle-renderer-line', '[class*="hive-subtitle" i]'],
+      // The player lives in open shadow roots: <disney-web-player> for the video,
+      // <timed-text-override-region> for the subtitles.
+      cueSelector: '.hive-subtitle-renderer-cue, .dss-subtitle-renderer-cue',
+      subtitleSelectors: ['.hive-subtitle-renderer-cue-window', '.hive-subtitle-renderer-cue', '.dss-subtitle-renderer-cue-window', '.dss-subtitle-renderer-cue'],
       controlSelectors: ['.controls__footer', '[class*="controls__bottom" i]'],
+      note: 'Pick subtitles in the language you’re learning in the Disney+ player, then tap any word.',
     },
     {
       id: 'max', name: 'Max',
