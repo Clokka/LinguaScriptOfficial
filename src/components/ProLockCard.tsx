@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ChameleonMascot } from "@/components/ChameleonMascot";
 
 /**
- * The soft upgrade moment for a Pro-only feature: a dancing chameleon on the
+ * The soft upgrade moment for a Pro-only feature: a chameleon on the
  * far side of a lock, and one quiet button. No pressure copy — the picture
  * says what's waiting.
  */
@@ -13,7 +13,7 @@ export function ProLockCard({ size = 160, className = "" }: { size?: number; cla
   return (
     <div className={`flex flex-col items-center gap-4 text-center ${className}`}>
       <div className="relative" style={{ width: size }}>
-        <ChameleonMascot tier="green" dance style={{ width: size }} />
+        <ChameleonMascot tier="green" style={{ width: size }} />
         <span
           aria-hidden
           className="absolute -top-2 -left-2 flex h-10 w-10 items-center justify-center rounded-full bg-amber-400 text-black shadow-lg ring-4 ring-background"

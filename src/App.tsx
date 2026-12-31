@@ -17,7 +17,6 @@ import { PetMilestoneUnlock } from "@/components/pets/PetMilestoneUnlock";
 import { XpToast } from "@/components/XpToast";
 import { InterestsPromptModal } from "@/components/InterestsPromptModal";
 import { PetProvider } from "@/contexts/PetContext";
-import { PetCompanion } from "@/components/pets/PetCompanion";
 import { PageLoading } from "@/components/PageLoading";
 // Marketing pages stay statically imported (unlike everything below) —
 // they're a small shared chunk and not worth the added indirection of
@@ -304,7 +303,6 @@ const App = () => (
               <PetMilestoneUnlock />
               <XpToast />
               <InterestsPromptModal />
-              {/* PetCompanion removed per user request */}
             </TourProvider></I18nProvider>
             </PetProvider>
           </XpProvider>

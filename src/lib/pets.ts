@@ -21,7 +21,7 @@ export const PETS: PetMeta[] = [
     id: "sparrow",
     name: "Sparrow",
     emoji: "🐦",
-    description: "A cheerful little bird who tweets encouragement.",
+    description: "A small bird who is happy to see you.",
     glbFile: "/pets/Sparrow_Animations.glb",
     unlock: { type: "free" },
     rarity: "common",
@@ -30,7 +30,7 @@ export const PETS: PetMeta[] = [
     id: "chameleon",
     name: "Chameleon",
     emoji: "🦎",
-    description: "Your chameleon changes colour as you learn — red, orange, then green.",
+    description: "Red at first, orange at B1 and green at C1.",
     glbFile: "/pets/Chameleon_Animations.glb",
     unlock: { type: "free" },
     rarity: "common",
@@ -39,7 +39,7 @@ export const PETS: PetMeta[] = [
     id: "colobus",
     name: "Colobus",
     emoji: "🐒",
-    description: "A wise monkey who swings through your progress.",
+    description: "A quiet monkey with a long tail.",
     glbFile: "/pets/Colobus_Animations.glb",
     unlock: { type: "level", level: 10 },
     rarity: "uncommon",
@@ -48,7 +48,7 @@ export const PETS: PetMeta[] = [
     id: "muskrat",
     name: "Muskrat",
     emoji: "🐭",
-    description: "A determined muskrat who rewards your streaks.",
+    description: "A good swimmer who comes back every day.",
     glbFile: "/pets/Muskrat_Animations.glb",
     unlock: { type: "streak", days: 7 },
     rarity: "uncommon",
@@ -57,7 +57,7 @@ export const PETS: PetMeta[] = [
     id: "pudu",
     name: "Pudu",
     emoji: "🦌",
-    description: "The world's smallest deer, with a huge heart.",
+    description: "One of the smallest deer in the world.",
     glbFile: "/pets/Pudu_Animations.glb",
     unlock: { type: "videos", count: 10 },
     rarity: "rare",
@@ -66,7 +66,7 @@ export const PETS: PetMeta[] = [
     id: "herring",
     name: "Herring",
     emoji: "🐟",
-    description: "A silver herring who dives deep into vocabulary.",
+    description: "A fish who never swims alone.",
     glbFile: "/pets/Herring_Animations.glb",
     unlock: { type: "videos", count: 25 },
     rarity: "rare",
@@ -75,7 +75,7 @@ export const PETS: PetMeta[] = [
     id: "inkfish",
     name: "Inkfish",
     emoji: "🦑",
-    description: "A mysterious inkfish who leaves trails of XP.",
+    description: "She can change colour too.",
     glbFile: "/pets/Inkfish_Animations.glb",
     unlock: { type: "level", level: 20 },
     rarity: "legendary",
@@ -84,7 +84,7 @@ export const PETS: PetMeta[] = [
     id: "taipan",
     name: "Taipan",
     emoji: "🐍",
-    description: "A rare taipan — only the most dedicated learners earn this.",
+    description: "A shy snake from Australia.",
     glbFile: "/pets/Taipan_Animations.glb",
     unlock: { type: "achievement", name: "Polyglot" },
     rarity: "legendary",
@@ -93,7 +93,7 @@ export const PETS: PetMeta[] = [
     id: "hedgehog",
     name: "Hedgehog",
     emoji: "🦔",
-    description: "A shy, cheerful hedgehog who bounces alongside your progress.",
+    description: "Small and a little shy.",
     glbFile: "/pets/Hedgehog_Animations.glb",
     unlock: { type: "seasonal", event: "Gifted" },
     rarity: "legendary",
@@ -111,13 +111,13 @@ export function unlockLabel(unlock: UnlockMethod): string {
     case "level":
       return `Reach level ${unlock.level}`;
     case "streak":
-      return `${unlock.days}-day streak`;
+      return `${unlock.days} days in a row`;
     case "videos":
       return `Watch ${unlock.count} videos`;
     case "achievement":
-      return `Achievement: ${unlock.name}`;
+      return "Coming later"; // nothing in the app or the database gives this one out yet
     case "seasonal":
-      return `Seasonal: ${unlock.event}`;
+      return "A gift from a friend";
   }
 }
 
