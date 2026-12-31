@@ -5,7 +5,7 @@ import { PETS } from "@/lib/pets";
 import { claimFreeChameleon, hasPendingFreeChameleon } from "@/lib/freeChameleon";
 import { toast } from "sonner";
 
-// "perfect" is the chained 100% celebration — handled specially in PetCompanion
+// "perfect" is the chained 100% celebration
 export type ReactionType = "celebrate" | "dance" | "wave" | "happy" | "excited" | "perfect" | "idle";
 
 interface PetContextValue {

@@ -176,7 +176,7 @@ export default function Upgrade() {
   // ── Animation helpers ────────────────────────────────────────
   // model-viewer upgrades to a real custom element asynchronously (it loads
   // from a CDN script) — .play only exists once that's done. Calling it
-  // before then throws, so guard the same way PetViewer.tsx does.
+  // before then throws, so guard the same way everywhere.
   const playAnim = useCallback((name: string, repetitions = 1) => {
     const mv = mvRef.current;
     if (!mv || typeof mv.play !== 'function') return;

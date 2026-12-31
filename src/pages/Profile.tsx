@@ -205,7 +205,7 @@ export default function Profile() {
           )}
         </DialogContent>
       </Dialog>
-      <PetGallery open={gallery} onClose={() => setGallery(false)} />
+      <PetGallery open={gallery} onClose={() => setGallery(false)} level={level} />
     </div>
   );
 }

@@ -1,0 +1,30 @@
+/* My animals, in the black look (brand/README.md). Lives in a Radix dialog, so outside .fh. */
+.pt-box{display:block!important;background:#09090B!important;color:#fff;border:0!important;max-width:560px!important;height:100dvh;max-height:100dvh;overflow-y:auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom))!important;font:700 16px/1.35 NunitoHome,"Noto Sans JP",sans-serif}
+.pt-box button{font:inherit;color:inherit;cursor:pointer}
+.pt-box :focus-visible{outline:4px solid #FFD54A;outline-offset:2px}
+.pt-box>.pt-h{font-size:30px;font-weight:900;line-height:1;letter-spacing:-.01em;text-align:left}
+.pt-box>.pt-s{color:#C9CDD2;font-size:15px;margin:6px 0 14px}
+.pt-box>button:last-child{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#18181B;box-shadow:inset 0 0 0 1px #3A3A40;opacity:1;right:16px;top:14px}
+.pt-box>button:last-child svg{width:20px;height:20px}
+.pt-top{background:#18181B;border:1px solid #2B2B30;border-radius:26px;padding:14px 18px 18px;text-align:center}
+.pt-top>button:first-child{display:block;margin:0 auto;border-radius:24px}
+.pt-hello{display:block;width:172px;height:172px;overflow:hidden}
+.pt-hello img{display:block;width:172px;height:172px;max-width:none}
+.pt-hello .mv16{width:2752px;animation:pt-hello .9s steps(16) 1}
+@keyframes pt-hello{to{transform:translateX(-100%)}}
+.pt-top .no img,.pt-grid .no img{filter:brightness(.34)}
+.pt-top h3{font-size:24px;font-weight:900;line-height:1.15;margin-top:4px}
+.pt-top p{color:#C9CDD2;margin:3px 0 0}
+.pt-go{display:block;width:100%;min-height:54px;margin-top:14px;border-radius:99px;background:#34C759;color:#09090B!important;font-weight:900!important;font-size:18px!important;box-shadow:0 4px 0 #1E8A3C}
+.pt-go:active{transform:translateY(3px);box-shadow:0 1px 0 #1E8A3C}
+.pt-on{display:block;margin-top:12px;font-weight:900}
+.pt-gift{min-height:44px;margin-top:6px;padding:0 12px;color:#C9CDD2!important;font-size:15px!important;text-decoration:underline;text-underline-offset:3px}
+.pt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.pt-grid button{position:relative;display:flex;flex-direction:column;align-items:center;background:#18181B;box-shadow:inset 0 0 0 1px #2B2B30;border-radius:22px;padding:10px 6px 12px;line-height:1.2;min-width:0}
+.pt-grid button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #fff}
+.pt-grid img{width:84px;height:84px}
+.pt-grid b{font-weight:900;font-size:15px;margin-top:4px}
+.pt-grid small{color:#C9CDD2;font-size:13px;margin-top:2px;text-align:center}
+.pt-grid i{position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:50%;background:#34C759}
+.pt-grid i::after{content:"";position:absolute;left:8px;top:4px;width:7px;height:12px;border:solid #09090B;border-width:0 3px 3px 0;transform:rotate(45deg)}
+@media(min-width:640px){.pt-box{height:auto;max-height:92vh;border-radius:30px!important;padding:24px!important}.pt-box>button:last-child{right:22px;top:20px}}

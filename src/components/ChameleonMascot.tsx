@@ -1,6 +1,6 @@
 // ChameleonMascot — the hand-crafted animated chameleon from the LinguaScript
 // mascot concept. Its skin transitions red → orange → green with the learner's
-// progress (via CSS custom properties) and it gently "bobs" while idle.
+// progress (via CSS custom properties). It stands still until something happens.
 // Ported faithfully from the concept artifact (SVG + scoped CSS).
 import { useEffect } from "react";
 
@@ -41,12 +41,11 @@ const CHAM_CSS = `
 .ls-cham .tailstroke { stroke:var(--skin2); transition:stroke .7s; }
 .ls-cham svg { width:100%; height:auto; display:block; overflow:visible; }
 @media (prefers-reduced-motion: no-preference) {
-  .ls-cham .cham-idle { animation: ls-cham-bob 3.2s ease-in-out infinite; transform-origin:50% 78%; }
-  @keyframes ls-cham-bob { 50% { transform: translateY(-5px); } }
+  /* He stands still until something happens (brand/README.md, "When an animal moves"). */
+  .ls-cham .cham-idle { transform-origin:50% 78%; }
   .ls-cham.party .cham-idle { animation: ls-cham-party .55s ease-in-out 3; }
   @keyframes ls-cham-party { 25% { transform: translateY(-10px) rotate(-2.5deg); } 75% { transform: translateY(-10px) rotate(2.5deg); } }
   .ls-cham.dance .cham-idle { animation: ls-cham-party .55s ease-in-out infinite; }
-  .ls-cham.sad .cham-idle { animation-duration: 5s; }
 }`;
 
 // Same chameleon, sad: the smile flips into a frown, the gaze drops, a lid
