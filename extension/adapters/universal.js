@@ -129,6 +129,16 @@
     return null;
   }
 
+  // Players that print each line in its own box (Disney+): join the boxes, with
+  // a space for every line break, so "Bonjour<br>Léa" isn't read as one word.
+  function cueText() {
+    const text = queryAll(site.cueSelector)
+      .filter((n) => n.getClientRects().length && !n.parentElement?.closest(site.cueSelector))
+      .map((n) => { const c = n.cloneNode(true); c.querySelectorAll('br').forEach((b) => b.replaceWith(' ')); return c.textContent; })
+      .join(' ').replace(/\s+/g, ' ').trim();
+    return text || null;
+  }
+
   // Tell the core what language this video's subtitles are, when the file or
   // <track> says (the core also reads the words themselves).
   let reportedLang = null;
@@ -137,6 +147,7 @@
   }
 
   function getText() {
+    if (site.cueSelector && !manual) return cueText();
     const track = pickTrack();
     if (track?.lang) reportLang(track.lang);
     else if (!track && pickedTrack?.language) reportLang(pickedTrack.language);
@@ -151,7 +162,7 @@
   const live = C.LiveCaptions({
     getText,
     getTarget: () => video()?.parentElement || document.body,
-    shield: C.SubtitleShield([...(site.subtitleSelectors || []), ...S.GENERIC_SUBTITLE_SELECTORS.slice(0, 8)].join(', ')),
+    shield: C.SubtitleShield([...(site.subtitleSelectors || []), ...S.GENERIC_SUBTITLE_SELECTORS.slice(0, 8)].join(', '), allRoots),
     getVideo: video,
   });
 
@@ -203,7 +214,7 @@
       if (res?.session) { await C.loadSavedWords(); C.startWordsRefresh(); }
     });
     live.start(panelListEl);
-    poll = setInterval(() => { if (timed()) live.poke(); }, 250);
+    poll = setInterval(() => { if (timed() || site.cueSelector) live.poke(); }, 250);
     setTimeout(() => {
       if (mounted && !live.hasText()) C.setStatus(`Turn on subtitles in ${site.name}, or press 📄 to load a subtitle file`);
     }, 12000);
@@ -230,7 +241,7 @@
 
   // What's happening on this page (for debugging from the pop-up/devtools).
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (msg?.type === 'LS_PING_VIDEO' && video()) { sendResponse({ ok: true, site: site.name, video: !!video(), mounted, source: manual ? 'file' : pickTrack() ? 'caught' : textTrackList().length ? 'tracks' : 'page' }); }
+    if (msg?.type === 'LS_PING_VIDEO' && video()) { sendResponse({ ok: true, site: site.name, video: !!video(), mounted, source: manual ? 'file' : site.cueSelector ? 'page' : pickTrack() ? 'caught' : textTrackList().length ? 'tracks' : 'page' }); }
   });
 
   // Players load late and pages change without reloads: mount while a real
