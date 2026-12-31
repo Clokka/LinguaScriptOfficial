@@ -164,3 +164,9 @@ Black is the main look again. `/discover` has it first; other pages follow once 
 - Your picture is your animal. The chameleon's colour is the learner's level: red A1 to A2, orange B1 to B2, green only at C1 and C2 (`src/lib/chameleonLevel.ts`). Other animals keep their own colours and get a coloured circle.
 - The method is always the same three steps: Learn the words, See the words, Use the words. The third one is the LinguaScript.
 - Pictures: `public/pets/cham-red.webp`, `cham-orange.webp`, `cham-green.webp`.
+
+## The LinguaScript maker is paused (31 Dec 2026)
+
+- `/build` sends people to `/flashcards`, and the Words page shows steps 1 and 2 only. Everyone's saved LinguaScripts stay in the `linguascripts` table.
+- Why: it felt glitchy, like filling in a phrase, and the chameleon did nothing. Don't bring back finishing a phrase or dragging words together.
+- What it should be about: the colour changing. When someone has seen a word enough times, a LinguaScript helps them remember it.
