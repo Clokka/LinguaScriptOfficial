@@ -1,580 +1,211 @@
-import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+// Me (/profile). Your picture is your animal; the chameleon's colour is your level (src/lib/chameleonLevel.ts).
+// Everything saves as you tap it.
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { LANGUAGES, getLanguageLabel } from "@/lib/languages";
-import {
-  startYouTubeConnect,
-  youtubeConnectEnabled,
-  captureYouTubeConnection,
-  getYouTubeConnectionStatus,
-  subscribeToLanguageChannels,
-  YT_CONNECT_RETURN_PARAM,
-  YT_CONNECT_RETURN_VALUE,
-  type YouTubeConnectionStatus,
-} from "@/lib/youtubeConnect";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Camera, Save, Loader2, LogOut, Check } from "lucide-react";
-import { INTERESTS } from "@/lib/interests";
-import { useToast } from "@/hooks/use-toast";
-import { useT } from "@/i18n";
-import { MyLanguagesPanel } from "@/components/MyLanguagesPanel";
-import { PhoneBubbleSetting } from "@/components/PhoneBubbleSetting";
-import { DailyWordGoalSetting } from "@/components/DailyWordGoalSetting";
-import { PetGallery } from "@/components/pets/PetGallery";
 import { usePet } from "@/contexts/PetContext";
 import { getPetById } from "@/lib/pets";
-import { PetViewer } from "@/components/pets/PetViewer";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { useT } from "@/i18n";
+import { LANGUAGES } from "@/lib/languages";
+import { INTERESTS } from "@/lib/interests";
+import { getGuestWords } from "@/lib/guestWords";
+import { cleanLevel, levelColour, LEVEL_HEX, LEVELS6, ownName } from "@/lib/chameleonLevel";
+import { track } from "@/lib/analytics";
+import { YT_CONNECT_RETURN_PARAM } from "@/lib/youtubeConnect";
+import { AccountPanel } from "@/components/AccountPanel";
+import { EmailPreferencesSection } from "@/components/EmailPreferencesSection";
+import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
+import { MyLanguagesPanel } from "@/components/MyLanguagesPanel";
 import { PageLoading } from "@/components/PageLoading";
-import { GlassCard, PremiumHeader } from "@/components/premium";
-import "@/components/premium/cinema.css";
-import { useSubscription } from "@/hooks/useSubscription";
-import { ManageBillingButton } from "@/components/ManageBillingButton";
+import { PetGallery } from "@/components/pets/PetGallery";
+import { PhoneBubbleSetting } from "@/components/PhoneBubbleSetting";
+import { Seo } from "@/components/Seo";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import "./discover.css";
+import "./black.css";
 
-function BillingSection() {
-  const navigate = useNavigate();
-  const { isPro, source, expiresAt, cancelAtPeriodEnd, hasBillingAccount, isLifetime, loading } = useSubscription();
-  if (loading) return null;
-  return (
-    <div className="pt-4 border-t border-border/50">
-      <p className="text-sm font-medium text-foreground mb-1">Your plan</p>
-      <p className="text-xs text-muted-foreground mb-3">
-        {!isPro
-          ? "You're on the free plan."
-          : isLifetime
-            ? source === "admin_grant"
-              ? "Pro — gifted to you, with no expiry."
-              : "Pro — lifetime access, nothing to renew."
-            : cancelAtPeriodEnd
-              ? `Pro — access ends ${expiresAt ? new Date(expiresAt).toLocaleDateString() : "at the end of this billing period"}.`
-              : `Pro — renews ${expiresAt ? new Date(expiresAt).toLocaleDateString() : "automatically"}.`}
-      </p>
-      {/* Manage billing must show whenever a billing account exists, even if
-          Pro lapsed — Stripe still has the customer on file. Never gate on isPro. */}
-      {hasBillingAccount ? (
-        <ManageBillingButton className="border-border text-foreground" />
-      ) : !isPro ? (
-        <Button type="button" variant="outline" size="lg" className="w-full bg-background/60" onClick={() => navigate("/upgrade")}>
-          See Pro plans
-        </Button>
-      ) : null}
-    </div>
-  );
-}
+const GUEST_KEY = "ls.guestProfile.v1";
+const STEPS = [50, 100, 200, 500, 1000, 2000, 3000, 5000, 10000, 20000];
+const FIRST_LIKES = ["films", "travel", "music", "football", "cooking"];
+const inApp = typeof window !== "undefined" && !!(window as any).ReactNativeWebView && /Android/i.test(navigator.userAgent);
 
-const Profile = () => {
+interface P { display_name: string; native_language: string; school: string; interests: string[]; is_public: boolean; friend_code: string }
+const EMPTY: P = { display_name: "", native_language: "en", school: "", interests: [], is_public: false, friend_code: "" };
+type Box = "languages" | "emails" | "account" | "phone" | "name" | "school" | null;
+const TITLE: Record<Exclude<Box, null>, string> = { languages: "My languages", emails: "Emails and reminders", account: "My account", phone: "Colour words on my phone", name: "What should we call you?", school: "Your school" };
+
+export default function Profile() {
   const { user, loading: authLoading, signOut } = useAuth();
   const navigate = useNavigate();
-  const { toast } = useToast();
+  const [params] = useSearchParams();
   const { setLang } = useT();
-
-  const [displayName, setDisplayName] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [nativeLanguage, setNativeLanguage] = useState("en");
-  const [learningLanguage, setLearningLanguage] = useState("");
-  const [school, setSchool] = useState("");
-  const [isPublic, setIsPublic] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [loadingProfile, setLoadingProfile] = useState(true);
-  const [linkingGoogle, setLinkingGoogle] = useState(false);
-  const [showPetGallery, setShowPetGallery] = useState(false);
+  const { learningLanguage } = useLanguage();
   const { activePet, petCollection } = usePet();
-  const activePetMeta = activePet ? getPetById(activePet) : null;
-  const [interests, setInterests] = useState<string[]>([]);
-  // The active learning language can change from the "Switch" button inside
-  // MyLanguagesPanel below (a context write), not just this page's own
-  // fetch-on-mount — without this sync, clicking Save Changes afterward
-  // would write the STALE pre-switch language straight back over it.
-  const { learningLanguage: activeLearningLanguage } = useLanguage();
-  useEffect(() => {
-    if (activeLearningLanguage) setLearningLanguage(activeLearningLanguage);
-  }, [activeLearningLanguage]);
-  const [ytStatus, setYtStatus] = useState<YouTubeConnectionStatus>({ connected: false, connectedAt: null, channelCount: 0 });
-  const [ytConnecting, setYtConnecting] = useState(false);
-  const [ytSubscribing, setYtSubscribing] = useState(false);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const lang = (learningLanguage || "fr").toLowerCase();
 
-  const hasGoogleLinked = !!user?.identities?.some((i) => i.provider === "google");
-
-  const GUEST_KEY = "ls.guestProfile.v1";
+  const [p, setP] = useState<P>(EMPTY);
+  const [ready, setReady] = useState(false);
+  const [level, setLevel] = useState("a1");
+  const [goal, setGoal] = useState(5);
+  const [words, setWords] = useState<number | null>(null);
+  const [box, setBox] = useState<Box>(params.has(YT_CONNECT_RETURN_PARAM) ? "account" : null);
+  const [draft, setDraft] = useState("");
+  const [gallery, setGallery] = useState(false);
+  const [allLikes, setAllLikes] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
-    if (user) {
-      fetchProfile();
-    } else {
-      // Guest mode: load local prefs, no forced sign-in.
-      try {
-        const raw = localStorage.getItem(GUEST_KEY);
-        if (raw) {
-          const g = JSON.parse(raw);
-          setDisplayName(g.displayName ?? "");
-          setNativeLanguage(g.nativeLanguage ?? "en");
-          setLearningLanguage(g.learningLanguage ?? "");
-          setSchool(g.school ?? "");
-          setInterests(Array.isArray(g.interests) ? g.interests.slice(0, 1) : []);
-        }
-      } catch { /* ignore */ }
-      setLoadingProfile(false);
-    }
-  }, [authLoading, user]);
-
-  const fetchProfile = async () => {
-    const { data } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("user_id", user!.id)
-      .single();
-
-    if (data) {
-      setDisplayName(data.display_name ?? "");
-      setAvatarUrl(data.avatar_url);
-      setNativeLanguage(data.native_language ?? "en");
-      setLearningLanguage(data.learning_language ?? "");
-      setSchool((data as any).school ?? "");
-      setInterests(Array.isArray((data as any).interests) ? (data as any).interests.slice(0, 1) : []);
-      setIsPublic(!!(data as any).is_public);
-    }
-    setLoadingProfile(false);
-  };
-
-  // Landing back from the YouTube OAuth round trip: capture the provider
-  // token this specific redirect carries (Supabase doesn't persist it) and
-  // kick off the actual channel subscriptions right away, so "Connect" is
-  // one action for the learner, not connect-then-remember-to-subscribe.
-  useEffect(() => {
-    if (!user || searchParams.get(YT_CONNECT_RETURN_PARAM) !== YT_CONNECT_RETURN_VALUE) return;
-    setSearchParams((p) => { p.delete(YT_CONNECT_RETURN_PARAM); return p; }, { replace: true });
-    void (async () => {
-      const captured = await captureYouTubeConnection();
-      if (!captured.ok) {
-        toast({ title: "YouTube connection failed", description: captured.error, variant: "destructive" });
-        return;
-      }
-      toast({ title: "YouTube connected!" });
-      setYtStatus(await getYouTubeConnectionStatus());
-      if (learningLanguage) await runYoutubeSubscribe();
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, searchParams]);
-
-  useEffect(() => {
-    if (!user) return;
-    void getYouTubeConnectionStatus().then(setYtStatus);
-  }, [user]);
-
-  const handleConnectYoutube = async () => {
-    setYtConnecting(true);
-    const { error } = await startYouTubeConnect(hasGoogleLinked);
-    if (error) {
-      toast({ title: "Couldn't connect YouTube", description: error, variant: "destructive" });
-      setYtConnecting(false);
-    }
-    // On success the page navigates away to Google, so nothing else to do here.
-  };
-
-  const runYoutubeSubscribe = async () => {
-    if (!learningLanguage) {
-      toast({ title: "Pick a learning language first", variant: "destructive" });
-      return;
-    }
-    setYtSubscribing(true);
-    const { results, errors, error } = await subscribeToLanguageChannels(learningLanguage, interests);
-    setYtSubscribing(false);
-    if (error) {
-      toast({ title: "Couldn't subscribe channels", description: error, variant: "destructive" });
-      return;
-    }
-    const newlySubscribed = results.filter((r) => r.subscribed).length;
-    toast({
-      title: newlySubscribed > 0 ? `Subscribed to ${newlySubscribed} channel${newlySubscribed === 1 ? "" : "s"}` : "Already subscribed to everything",
-      description: errors.length > 0 ? `${errors.length} couldn't be resolved — try again later.` : undefined,
-    });
-    setYtStatus(await getYouTubeConnectionStatus());
-  };
-
-  const handleLinkGoogle = async () => {
-    setLinkingGoogle(true);
-    const { error } = await (supabase.auth as any).linkIdentity({
-      provider: "google",
-      options: { redirectTo: window.location.origin + "/profile" },
-    });
-    if (error) {
-      toast({ title: "Couldn't link Google", description: error.message, variant: "destructive" });
-      setLinkingGoogle(false);
-    }
-  };
-
-
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !user) return;
-
-    setUploading(true);
-    const fileExt = file.name.split(".").pop();
-    const filePath = `${user.id}/${Date.now()}.${fileExt}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("avatars")
-      .upload(filePath, file, { upsert: true });
-
-    if (uploadError) {
-      toast({ title: "Upload failed", description: uploadError.message, variant: "destructive" });
-      setUploading(false);
-      return;
-    }
-
-    const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(filePath);
-    setAvatarUrl(publicUrl);
-    setUploading(false);
-  };
-
-  const toggleInterest = (id: string) => {
-    setInterests([id]);
-  };
-
-  const handleSave = async () => {
-    setSaving(true);
-
     if (!user) {
-      // Guest: save locally only.
       try {
-        localStorage.setItem(
-          GUEST_KEY,
-          JSON.stringify({ displayName, nativeLanguage, learningLanguage, school: school.trim(), interests }),
-        );
-        toast({ title: "Saved locally", description: "Sign in to sync across devices." });
-      } catch (e: any) {
-        toast({ title: "Save failed", description: e.message, variant: "destructive" });
-      }
-      setSaving(false);
+        const g = JSON.parse(localStorage.getItem(GUEST_KEY) || "{}");
+        setP({ ...EMPTY, display_name: g.displayName ?? "", native_language: g.nativeLanguage ?? "en", school: g.school ?? "", interests: Array.isArray(g.interests) ? g.interests.slice(0, 1) : [] });
+        if (g.goal) setGoal(g.goal);
+      } catch { /* start empty */ }
+      setReady(true);
       return;
     }
+    let on = true;
+    supabase.from("profiles").select("display_name, native_language, school, interests, is_public, friend_code").eq("user_id", user.id).maybeSingle().then(({ data, error }) => {
+      if (!on) return;
+      if (error) toast.error("Your settings didn’t load. Please refresh the page.");
+      const d = data as Partial<P> | null;
+      if (d) setP({ display_name: d.display_name ?? "", native_language: d.native_language ?? "en", school: d.school ?? "", interests: Array.isArray(d.interests) ? d.interests.slice(0, 1) : [], is_public: !!d.is_public, friend_code: d.friend_code ?? "" });
+      setReady(true);
+    });
+    return () => { on = false; };
+  }, [user, authLoading]);
 
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        display_name: displayName,
-        avatar_url: avatarUrl,
-        native_language: nativeLanguage,
-        // Never write an empty/unknown language back over a real choice.
-        ...(learningLanguage ? { learning_language: learningLanguage } : {}),
-        school: school.trim() || null,
-        interests,
-        is_public: isPublic,
-      } as any)
-      .eq("user_id", user.id);
+  const loadLanguage = useCallback(async () => {
+    if (authLoading) return;
+    if (!user) { setWords(getGuestWords().filter((w) => w.language === lang).length); return; }
+    const [{ data: lp }, { data: prof }, { count }] = await Promise.all([
+      (supabase as any).from("language_profiles").select("cefr_level, daily_word_goal").eq("user_id", user.id).eq("language", lang).maybeSingle(),
+      supabase.from("profiles").select("cef_level, daily_word_goal").eq("user_id", user.id).maybeSingle(),
+      supabase.from("saved_words").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("language", lang),
+    ]);
+    setLevel(cleanLevel(lp?.cefr_level ?? (prof as any)?.cef_level));
+    setGoal(lp?.daily_word_goal ?? (prof as any)?.daily_word_goal ?? 5);
+    setWords(count ?? 0);
+  }, [user, authLoading, lang]);
+  useEffect(() => { void loadLanguage(); }, [loadLanguage]);
 
-    if (error) {
-      toast({ title: "Save failed", description: error.message, variant: "destructive" });
+  /** Shows the change at once, saves it, and puts the old value back if that fails. */
+  const save = async (patch: Partial<P>) => {
+    const before = p, after = { ...p, ...patch };
+    setP(after);
+    if (!user) {
+      try {
+        const old = JSON.parse(localStorage.getItem(GUEST_KEY) || "{}");
+        localStorage.setItem(GUEST_KEY, JSON.stringify({ ...old, displayName: after.display_name, nativeLanguage: after.native_language, school: after.school, interests: after.interests }));
+      } catch { /* private window */ }
     } else {
-      setLang(nativeLanguage);
-      toast({ title: "Profile updated!" });
+      const { error } = await supabase.from("profiles").update({ ...patch, ...("school" in patch ? { school: patch.school || null } : {}) } as any).eq("user_id", user.id);
+      if (error) { setP(before); toast.error("That didn’t save. Please try again."); return; }
     }
-    setSaving(false);
+    if (patch.native_language) setLang(patch.native_language);
+  };
+  const saveGoal = async (n: number) => {
+    const before = goal;
+    setGoal(n);
+    if (!user) { try { localStorage.setItem(GUEST_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(GUEST_KEY) || "{}"), goal: n })); } catch { /* private window */ } return; }
+    const r = await Promise.all([
+      supabase.from("profiles").update({ daily_word_goal: n } as any).eq("user_id", user.id),
+      (supabase as any).from("language_profiles").update({ daily_word_goal: n }).eq("user_id", user.id).eq("language", lang),
+    ]);
+    if (r.some((x: any) => x.error)) { setGoal(before); toast.error("That didn’t save. Please try again."); }
+  };
+  const invite = async () => {
+    if (!user || !p.friend_code) { navigate(user ? "/friends" : "/auth?mode=signup&next=/friends"); return; }
+    const url = `${window.location.origin}/friends?addFriend=${p.friend_code}`, text = `I’m learning ${ownName(lang)} with LinguaScript. Do you want to learn with me?`;
+    track("friend_invite_shared", { language: lang });
+    if (navigator.share) { try { await navigator.share({ title: "LinguaScript", text, url }); return; } catch (e) { if ((e as Error).name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied. Send it to a friend."); } catch { navigate("/friends"); }
   };
 
-  if (authLoading || loadingProfile) {
-    return (
-      <PageLoading />
-    );
-  }
+  if (authLoading || !ready) return <PageLoading />;
+
+  const colour = levelColour(level), pet = getPetById(activePet ?? "chameleon") ?? getPetById("chameleon")!, isCham = pet.id === "chameleon";
+  const n = words ?? 0, target = STEPS.find((s) => s > n) ?? n;
+  const mine = p.interests[0];
+  const likes = allLikes ? INTERESTS : [...new Set([mine, ...FIRST_LIKES])].slice(0, 5).map((id) => INTERESTS.find((i) => i.id === id)).filter(Boolean) as typeof INTERESTS;
+  const goals = [1, 3, 5, 10, 15].includes(goal) ? [1, 3, 5, 10, 15] : [3, 5, 10, 15, goal].sort((a, b) => a - b);
+  const ask = (b: "name" | "school") => { setDraft(b === "name" ? p.display_name : p.school); setBox(b); };
+  const close = () => { if (box === "languages") void loadLanguage(); setBox(null); };
 
   return (
-    <>
-    <div className="ls-cinema min-h-screen bg-background relative">
-      <PremiumHeader title="Your Profile" onBack={() => navigate("/")} />
-      <div className="relative z-10 max-w-xl mx-auto px-4 sm:px-6 pt-6 pb-28 sm:py-10">
-        <Button variant="outline" className="mb-5" onClick={() => navigate("/classes")}>My classes</Button>
-        {/* Hero: photo with a glowing ring, name, email */}
-        <GlassCard accent="green" glow className="ls-shine mb-5 overflow-hidden p-5 sm:p-6">
-          <div className="flex items-center gap-5">
-            <div className="relative group shrink-0">
-              <span aria-hidden className="absolute -inset-1.5 rounded-full bg-[conic-gradient(from_180deg,#34C759,#FFD60A,#FF9F0A,#34C759)] opacity-80 blur-[2px]" />
-              <Avatar className="relative w-20 h-20 border-[3px] border-background">
-                <AvatarImage src={avatarUrl ?? undefined} />
-                <AvatarFallback className="bg-secondary text-foreground text-xl">
-                  {displayName?.charAt(0)?.toUpperCase() ?? "?"}
-                </AvatarFallback>
-              </Avatar>
-              <label className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                {uploading ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-foreground" />
-                ) : (
-                  <Camera className="w-5 h-5 text-foreground" />
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleAvatarUpload}
-                  disabled={uploading}
-                />
-              </label>
-            </div>
-            <div className="min-w-0">
-              <p className="text-xl font-black tracking-tight text-foreground truncate">{displayName || "Your Name"}</p>
-              <p className="text-muted-foreground text-sm truncate">{user?.email}</p>
-              <p className="mt-2 text-xs text-muted-foreground sm:hidden">Tap your photo to change it</p>
-            </div>
-          </div>
-        </GlassCard>
+    <div className="fh dk bk">
+      <Seo title="Me" description="Your animal, your level and your settings." path="/profile" noindex />
+      <main className="in">
+        <div className="hd"><h1>Me</h1><FilmTopLinks /><button className="pill" translate="no" data-tour="settings-learning" onClick={() => (user ? setBox("languages") : navigate("/onboarding"))}>{ownName(lang)}</button></div>
 
-        <GlassCard className="p-5 sm:p-8 space-y-7">
-
-          {/* Display Name */}
-          <div>
-            <label className="text-sm font-medium text-foreground mb-2 block">Display Name</label>
-            <Input
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="h-12 rounded-xl bg-white/[0.04] border-white/10"
-            />
-          </div>
-
-          {/* Native Language */}
-          <div>
-            <label className="text-sm font-medium text-foreground mb-2 block">
-              Your Native Language
-            </label>
-            <Select value={nativeLanguage} onValueChange={setNativeLanguage}>
-              <SelectTrigger className="h-12 rounded-xl bg-white/[0.04] border-white/10">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LANGUAGES.map((lang) => (
-                  <SelectItem key={lang.code} value={lang.code}>
-                    {lang.flag} {lang.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Languages you're learning (up to 5, each with its own mode) */}
-          <MyLanguagesPanel nativeLanguage={nativeLanguage} />
-          <PhoneBubbleSetting />
-          <DailyWordGoalSetting />
-
-          {/* Hobbies — drives the "Because you like X" rails and interest-matched
-              YouTube channel subscriptions, so changing these reshapes the feed. */}
-          <div className="pt-4 border-t border-border/50">
-            <p className="text-sm font-medium text-foreground mb-1">Your favourite hobby</p>
-            <p className="text-xs text-muted-foreground mb-3">
-              Choose one hobby.
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {INTERESTS.map((interest) => {
-                const active = interests.includes(interest.id);
-                return (
-                  <Button
-                    key={interest.id}
-                    type="button"
-                    variant="outline"
-                    aria-pressed={active}
-                    onClick={() => toggleInterest(interest.id)}
-                    className={cn(
-                      "relative h-auto min-h-[48px] justify-start whitespace-normal rounded-2xl border px-3 py-2.5 flex items-center gap-2 text-sm transition-all text-left",
-                      active
-                        ? "border-primary/70 bg-primary/15 text-foreground shadow-[0_0_24px_-8px_hsl(var(--primary))]"
-                        : "border-white/[0.07] bg-white/[0.03] text-muted-foreground hover:border-white/20 hover:text-foreground",
-                    )}
-                  >
-                    <span className="text-base">{interest.emoji}</span>
-                    <span className="leading-tight">{interest.label}</span>
-                    {active && <Check className="w-3.5 h-3.5 text-primary ml-auto shrink-0" />}
-                  </Button>
-                );
-              })}
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {interests.length === 0 ? "Choose one." : "Saved with the button below."}
-            </p>
-          </div>
-
-          {/* Privacy */}
-          <div className="pt-4 border-t border-border/50">
-            <p className="text-sm font-medium text-foreground mb-3">Privacy</p>
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium text-foreground">Public account</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Allow others to view your profile and stats.</p>
-              </div>
-              <Switch checked={isPublic} onCheckedChange={setIsPublic} />
-            </div>
-          </div>
-
-          {/* School */}
-          <div>
-            <label className="text-sm font-medium text-foreground mb-2 block">
-              School <span className="text-muted-foreground font-normal">(optional)</span>
-            </label>
-            <Input
-              value={school}
-              onChange={(e) => setSchool(e.target.value)}
-              placeholder="e.g. Truro College"
-              className="h-12 rounded-xl bg-white/[0.04] border-white/10"
-            />
-          </div>
-
-          <div className="sticky bottom-4 z-20 -mx-1">
-          <Button
-            size="lg"
-            className="ls-shine w-full gap-2 rounded-full font-bold bg-[#34C759] text-black hover:bg-[#3ad664] shadow-[0_12px_40px_-10px_#34C759]"
-            onClick={handleSave}
-            disabled={saving}
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save changes
-          </Button>
-          </div>
-
-          {/* My Pet */}
-          <div className="pt-4 border-t border-border/50">
-            <p className="text-sm font-medium text-foreground mb-3">🐾 My Pet</p>
-            <button
-              onClick={() => setShowPetGallery(true)}
-              className="ls-press w-full rounded-2xl border border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.06] transition-all p-4 flex items-center gap-4 text-left group"
-            >
-              {activePetMeta ? (
-                <div className="w-16 h-16 rounded-full overflow-hidden border border-primary/20 bg-background/30 flex-shrink-0">
-                  <PetViewer glbFile={activePetMeta.glbFile} animation="Idle" size={64} />
-                </div>
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-secondary/50 flex items-center justify-center text-2xl flex-shrink-0">
-                  🐾
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-foreground text-sm">
-                  {activePetMeta ? activePetMeta.name : "Choose a companion"}
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {activePetMeta
-                    ? `${petCollection.length} pet${petCollection.length !== 1 ? "s" : ""} in collection`
-                    : "Select a pet to travel with you"}
-                </p>
-              </div>
-              <span className="text-muted-foreground text-xs group-hover:text-foreground transition-colors">
-                View all →
-              </span>
+        <section className="cd">
+          <div className="who">
+            <button className="face" style={{ ["--c" as string]: LEVEL_HEX[colour] }} aria-label="Choose your animal" onClick={() => setGallery(true)}>
+              {isCham ? <img src={`/pets/cham-${colour}.webp`} alt="" width={520} height={254} /> : <img className="sq" src={`/pets/thumbs/${pet.id}.webp`} alt="" />}
             </button>
+            <div><h2>{p.display_name || "Hello"}</h2><p className="sb">Learning <span translate="no">{ownName(lang)}</span></p><p style={{ fontWeight: 900, marginTop: 4 }}>Level {level.toUpperCase()}</p></div>
           </div>
+          <div className="lv6" aria-hidden>{LEVELS6.map((l) => <span key={l} className={l === level ? "now" : ""}><i style={{ background: LEVEL_HEX[levelColour(l)] }} />{l.toUpperCase()}</span>)}</div>
+          <p className="sb" style={{ marginTop: 8 }}>{colour === "green" ? "Your colour is green. You made it to C1." : `Your ${isCham ? "chameleon turns" : "circle turns"} ${colour === "red" ? "orange at B1" : "green at C1"}`}</p>
+        </section>
 
-          {/* Account / Linked sign-in */}
-          <div className="pt-4 border-t border-border/50">
-            <p className="text-sm font-medium text-foreground mb-1">Account</p>
-            {!user ? (
-              <>
-                <p className="text-xs text-muted-foreground mb-3">
-                  You're browsing as a guest. Sign in to sync your profile, XP and flashcards across devices.
-                </p>
-                <Button
-                  type="button"
-                  variant="hero"
-                  size="lg"
-                  className="w-full"
-                  onClick={() => navigate("/auth")}
-                >
-                  Sign in / Create account
-                </Button>
-              </>
-            ) : (
-              <>
-                <p className="text-xs text-muted-foreground mb-3">
-                  {hasGoogleLinked
-                    ? "Your Google account is linked — you can sign in with Google."
-                    : "Link Google to sign in faster next time."}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="w-full gap-3 bg-background/60"
-                  onClick={handleLinkGoogle}
-                  disabled={hasGoogleLinked || linkingGoogle}
-                >
-                  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-                    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.3 29.2 35.5 24 35.5c-6.4 0-11.5-5.1-11.5-11.5S17.6 12.5 24 12.5c2.9 0 5.5 1.1 7.5 2.8l5.7-5.7C33.6 6.3 29.1 4.5 24 4.5 13.2 4.5 4.5 13.2 4.5 24S13.2 43.5 24 43.5 43.5 34.8 43.5 24c0-1.2-.1-2.3-.4-3.5z"/>
-                    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 12.5 24 12.5c2.9 0 5.5 1.1 7.5 2.8l5.7-5.7C33.6 6.3 29.1 4.5 24 4.5 16.3 4.5 9.7 8.9 6.3 14.7z"/>
-                    <path fill="#4CAF50" d="M24 43.5c5 0 9.5-1.7 13-4.6l-6-5.1c-1.9 1.4-4.3 2.2-7 2.2-5.2 0-9.6-3.2-11.3-7.6L6 33.6C9.4 39.3 16.1 43.5 24 43.5z"/>
-                    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.3 5.5l6 5.1C40.7 35.7 43.5 30.3 43.5 24c0-1.2-.1-2.3-.4-3.5z"/>
-                  </svg>
-                  {hasGoogleLinked ? "Google linked" : linkingGoogle ? "Connecting…" : "Link Google account"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="w-full gap-2 mt-3 border-destructive/40 text-destructive hover:bg-destructive/10"
-                  onClick={async () => {
-                    await signOut();
-                    navigate("/");
-                  }}
-                >
-                  <LogOut className="w-4 h-4" />
-                  Log out
-                </Button>
-              </>
-            )}
-          </div>
+        <section className="cd">
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}><h2 style={{ flex: 1 }} translate="no">{ownName(lang)}</h2><b style={{ fontSize: 27, fontWeight: 900, lineHeight: 1 }}>{words === null ? "–" : n}</b><b className="sb" style={{ fontWeight: 900 }}>of {target} words</b></div>
+          <div className="bar" style={{ marginTop: 12 }}><i style={{ width: `${target ? Math.min(100, (n / target) * 100) : 0}%` }} /></div>
+        </section>
 
-          {user && (ytStatus.connected || youtubeConnectEnabled()) && (
-            <div className="pt-4 border-t border-border/50">
-              <p className="text-sm font-medium text-foreground mb-1">YouTube</p>
-              <p className="text-xs text-muted-foreground mb-3">
-                {ytStatus.connected
-                  ? `Connected — subscribed to ${ytStatus.channelCount} ${learningLanguage ? getLanguageLabel(learningLanguage) : ""} channel${ytStatus.channelCount === 1 ? "" : "s"}.`
-                  : "Connect your YouTube account and we'll subscribe you to real channels in your learning language — a few core language-learning ones, plus one matched to each hobby you picked (a German cars channel for a German learner into cars)."}
-              </p>
-              {!ytStatus.connected ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="w-full bg-background/60"
-                  onClick={handleConnectYoutube}
-                  disabled={ytConnecting}
-                >
-                  {ytConnecting ? "Connecting…" : "Connect YouTube"}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="w-full bg-background/60"
-                  onClick={runYoutubeSubscribe}
-                  disabled={ytSubscribing}
-                >
-                  {ytSubscribing ? "Subscribing…" : "Refresh channel subscriptions"}
-                </Button>
-              )}
-            </div>
+        <button className="big" style={{ marginBottom: 18 }} onClick={invite}>Invite a friend</button>
+
+        <section className="cd"><h2>Words a day</h2><p className="sb">5 is a good place to start</p>
+          <div className="n5">{goals.map((g) => <button key={g} className="pill" aria-pressed={g === goal} aria-label={`${g} words a day`} onClick={() => saveGoal(g)}>{g}</button>)}</div></section>
+
+        <section className="cd"><h2>What do you like?</h2><p className="sb">We use it to pick films</p>
+          <div className="wr" style={{ marginTop: 14 }}>
+            {likes.map((i) => <button key={i.id} className="pill" aria-pressed={mine === i.id} onClick={() => save({ interests: [i.id] })}>{i.label}</button>)}
+            {!allLikes && <button className="pill" onClick={() => setAllLikes(true)}>All {INTERESTS.length}</button>}
+          </div></section>
+
+        {user && <section className="cd who"><div style={{ flex: 1 }}><h2 style={{ fontSize: 22 }}>Public account</h2><p className="sb">Friends can see your progress. Never your videos.</p></div>
+          <button className="sw" role="switch" aria-checked={p.is_public} aria-label="Public account" onClick={() => save({ is_public: !p.is_public })} /></section>}
+
+        <div className="cd ls">
+          <button onClick={() => ask("name")}><span>My name</span><em>{p.display_name || "Add"}</em></button>
+          <button onClick={() => setGallery(true)}><span>My animals</span><em>{petCollection.length}</em></button>
+          <label data-tour="settings-native"><span>I speak</span><em translate="no">{ownName(p.native_language)}</em>
+            <select aria-label="I speak" value={p.native_language} onChange={(e) => save({ native_language: e.target.value })}>{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{ownName(l.code)}</option>)}</select></label>
+          {user && <button onClick={() => setBox("languages")}><span>My languages and level</span></button>}
+          <button onClick={() => ask("school")}><span>My school</span><em>{p.school || "Add"}</em></button>
+          <Link to="/classes"><span>My classes</span></Link>
+          {inApp && <button onClick={() => setBox("phone")}><span>Colour words on my phone</span></button>}
+          {user && <button onClick={() => setBox("emails")}><span>Emails and reminders</span></button>}
+          {user && <button onClick={() => setBox("account")}><span>My account</span></button>}
+          {user ? <button onClick={async () => { await signOut(); navigate("/"); }}><span>Sign out</span></button>
+            : <Link to="/auth?next=/profile"><span>Sign in to keep your words</span></Link>}
+        </div>
+      </main>
+      <FilmTabs />
+
+      <Dialog open={!!box} onOpenChange={(o) => !o && close()}>
+        <DialogContent className="max-h-[88vh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-3xl">
+          <DialogHeader><DialogTitle>{box && TITLE[box]}</DialogTitle></DialogHeader>
+          {box === "languages" && <MyLanguagesPanel nativeLanguage={p.native_language} />}
+          {box === "emails" && user && <EmailPreferencesSection userId={user.id} />}
+          {box === "account" && <AccountPanel language={lang} interests={p.interests} />}
+          {box === "phone" && <PhoneBubbleSetting />}
+          {(box === "name" || box === "school") && (
+            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(box === "name" ? { display_name: draft.trim() } : { school: draft.trim() }); setBox(null); }}>
+              <Input autoFocus value={draft} maxLength={60} aria-label={TITLE[box]} onChange={(e) => setDraft(e.target.value)} className="h-12 text-base" />
+              <Button type="submit" className="h-12 w-full rounded-full bg-[#34C759] text-base font-black text-black hover:bg-[#3ad664]">Save</Button>
+            </form>
           )}
-
-          <BillingSection />
-        </GlassCard>
-
-      </div>
+        </DialogContent>
+      </Dialog>
+      <PetGallery open={gallery} onClose={() => setGallery(false)} />
     </div>
-
-    <PetGallery open={showPetGallery} onClose={() => setShowPetGallery(false)} />
-    </>
   );
-};
-
-export default Profile;
+}

@@ -159,3 +159,8 @@ Black is the main look again. `/discover` has it first; other pages follow once 
 - Red, orange and gold describe words only, never decoration. Yellow is never a background.
 - Words to listen for before a film are always circled in orange `#FF8A00`: learn them, then hear them in the film, then build a LinguaScript with them.
 - Nunito and the 3D chameleon stay.
+
+**Words, Me and the LinguaScript (31 Dec 2026).** Also black: `src/pages/black.css` on top of `discover.css` (`fh dk bk`).
+- Your picture is your animal. The chameleon's colour is the learner's level: red A1 to A2, orange B1 to B2, green only at C1 and C2 (`src/lib/chameleonLevel.ts`). Other animals keep their own colours and get a coloured circle.
+- The method is always the same three steps: Learn the words, See the words, Use the words. The third one is the LinguaScript.
+- Pictures: `public/pets/cham-red.webp`, `cham-orange.webp`, `cham-green.webp`.
