@@ -78,7 +78,7 @@
 .bk a.ph{color:#09090B}
 .bk .ph b{border-radius:7px;padding:1px 6px;font-weight:900}
 .bk .ph img{position:absolute;right:12px;top:50%;margin-top:-30px;width:60px;height:60px;border-radius:50%;background:#09090B;object-fit:contain;padding:6px}
-@media(min-width:1000px){.bk .in.wide{max-width:1160px}.bk .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch}.bk .steps .cd{display:flex;flex-direction:column}.bk .steps .cd .big{margin-top:auto}.bk .in.wide .n3{max-width:520px}.bk .in.wide>.ls{max-width:640px}}
+@media(min-width:1000px){.bk .in.wide{max-width:1160px}.bk .steps{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;align-items:stretch}.bk .steps .cd{display:flex;flex-direction:column}.bk .steps .cd .big{margin-top:auto}.bk .in.wide .n3{max-width:520px}.bk .in.wide>.ls{max-width:640px}}
 
 /* The LinguaScript */
 .fh.bk.make{padding-bottom:0}

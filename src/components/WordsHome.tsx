@@ -1,4 +1,5 @@
-// The Words page (/flashcards): the method in three steps. 1 learn the words, 2 see the words, 3 use the words.
+// The Words page (/flashcards): the method in two steps. 1 learn the words, 2 see the words.
+// Step 3 (make a LinguaScript) is paused since 31 Dec 2026: see brand/README.md.
 // Loading, deep links and the review itself stay in src/pages/Flashcards.tsx.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -15,8 +16,6 @@ import { isReviewDue, normalizeToken } from "@/lib/vocab";
 import { dateInDays } from "@linguascript/core/review";
 import { saveGuestWord } from "@/lib/guestWords";
 import { topWords, type TopWord } from "@/lib/filmCoverage";
-import { askFor, bare, loadMine, nextPhrase, SCRIPT_LANGS, type MyScript } from "@/lib/linguaScriptBook";
-import { tokenize } from "@/lib/pillars";
 import { ownName } from "@/lib/chameleonLevel";
 import type { SavedWord } from "@/pages/Flashcards";
 import "@/pages/discover.css";
@@ -54,11 +53,9 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
   const { goal } = useDailyWordGoal(lang);
   const { active: touring } = useTour(); // the tour's "back" step goes to the films
   const [top, setTop] = useState<TopWord[]>([]);
-  const [mine, setMine] = useState<MyScript[]>([]);
   const [adding, setAdding] = useState(false);
   const [film, noFilm] = useFilmPicture(lang);
   useEffect(() => { let on = true; setTop([]); topWords(lang).then((w) => on && setTop(w)); return () => { on = false; }; }, [lang]);
-  useEffect(() => { let on = true; setMine([]); if (SCRIPT_LANGS.includes(lang)) loadMine(user?.id, lang).then((m) => on && setMine(m)); return () => { on = false; }; }, [user, lang]);
 
   const today = dateInDays(0);
   const review = useMemo(() => cards.filter((c) => (c.state === "green" ? isReviewDue(c) : c.state === "orange" && (c.next_review ?? "") <= today)), [cards, today]);
@@ -88,18 +85,9 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
     return chips[0] ? ["", chips[0], ""] : null;
   }, [cards, fresh, review, chips]);
 
-  const next = useMemo(() => (SCRIPT_LANGS.includes(lang) ? nextPhrase(lang, have, new Set(mine.map((m) => m.phrase))) : undefined), [lang, have, mine]);
-  const colour = (t: string) => {
-    const w = tokenize(t).filter((x) => x.word && normalizeToken(x.text).length > 2);
-    if (!w.length) return "";
-    const s = w.map((x) => cards.find((c) => normalizeToken(c.word) === normalizeToken(x.text))?.state ?? "red");
-    return s.includes("red") ? "red" : s.includes("orange") ? "orange" : "green";
-  };
-  const parts = next?.parts.map(([t]) => bare(t)) ?? [];
-
   return (
     <div className="fh dk bk">
-      <Seo title="Your words" description="Learn the words, see the words, use the words." path="/flashcards" noindex />
+      <Seo title="Your words" description="Learn the words, then see them in films." path="/flashcards" noindex />
       <main className="in wide">
         <div className="hd"><h1>Your words</h1><FilmTopLinks /><Link className="pill" to={touring ? "/discover" : "/profile"} translate="no" data-tour="page-back">{ownName(lang)}</Link></div>
         {top.length > 0 && <div className="mv" aria-hidden><div translate="no">{[0, 1].flatMap((n) => top.slice(0, 24).map((w) => <span key={`${n}${w.r}`}><small>#{w.r}</small> {w.w}</span>))}</div></div>}
@@ -123,19 +111,9 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
             {inApp && chips[0] && <><Link className="ph" to="/overlay" translate="no">{chips.map((w, i) => <span key={w}><b style={{ background: ["#FF8A00", "#34C759", "#FF3B30"][i] }}>{w}</b> </span>)}<img src="/pets/cham-orange.webp" alt="" /></Link>
               <div className="lb"><b>Your phone</b><Link to="/overlay">Chameleon overlay</Link></div></>}
           </section>
-          <section className="cd hot">
-            <div className="st"><b className="w3">3</b><div><h2>Use the words</h2><p className="sb">Make your LinguaScript</p></div></div>
-            {next ? <>
-              <p className="sb" style={{ margin: "0 0 10px" }}><b translate="no" style={{ color: "#fff" }}>{askFor(next)[0]}</b></p>
-              <div className="wr" translate="no">{parts.slice(0, -1).map((t, i) => <span className={`tl ${colour(t)}`} key={i}>{t}</span>)}<span className="gap" aria-hidden /></div>
-              <p className="sb" style={{ margin: "10px 0 14px" }}>{next.en}</p>
-              <Link className="big" to={`/build?lang=${lang}`}>Make it</Link>
-            </> : <p className="sb" style={{ margin: 0 }}>LinguaScripts are ready in Français and Español for now.</p>}
-          </section>
         </div>
         <div className="cd ls">
           <Link to="/vocabulary"><span>All my words</span><em>{cards.length}</em></Link>
-          {next && <Link to={`/build?view=mine&lang=${lang}`}><span>My LinguaScripts</span><em>{mine.length}</em></Link>}
           <ScanPageButton onSaved={refresh} row />
           {!signedIn && <Link to="/auth?mode=signup&next=/flashcards"><span>Keep my words</span><em>Free account</em></Link>}
         </div>
