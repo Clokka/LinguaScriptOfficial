@@ -204,9 +204,9 @@ export default function Discover() {
   const back = h && image(h.backdrop || h.poster, "w1280");
 
   return (
-    <div className="fh">
+    <div className="fh dk">
       <Seo title="Films and series at your level" description="Pick a language and a level, and see which films and series to watch, and where." path="/discover" />
-      <header className="nav"><Link to="/" className="logo" translate="no">LinguaScript</Link>{user && <FilmTopLinks />}
+      <header className="nav"><Link to="/" className="logo" translate="no">Lingua<i>Script</i></Link>{user && <FilmTopLinks />}
         <select aria-label="Language you’re learning" value={lang} translate="no" onChange={(e) => { touched.current = true; setLang(e.target.value); try { localStorage.setItem("ls.films.lang", JSON.stringify(e.target.value)); } catch { /* private window */ } setHero(""); setAll(false); track("film_taste_changed", { language: LANGS[e.target.value] }); }}>
           {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         {!user && <Link className="cta" to={signup}>Start free</Link>}
@@ -217,7 +217,7 @@ export default function Discover() {
             {back && <img src={back} alt="" className="bg" />}
             <div className="why">{h.l && <span className="tag">{LEVELS[h.l]}</span>}{why(h) && <span className="tag t2">{why(h)}</span>}</div>
             <h1 lang={lang} translate="no">{h.t}</h1><p className="s">{say(h)}.</p>
-            {LISTEN[h.key] && <div className="w">Listen for {LISTEN[h.key].map((x) => <b key={x} lang={lang} translate="no">{x}</b>)}</div>}
+            {LISTEN[h.key] && <div className="w"><span>Listen for</span>{LISTEN[h.key].map((x) => <b key={x} lang={lang} translate="no">{x}</b>)}</div>}
             {onNow(h).length > 0 && <div className="on"><span>In {inCountry(land)}, on</span>{onNow(h).slice(0, 4).map((x) => (image(x.logo, "w92") ? <img key={x.name} src={image(x.logo, "w92")} alt={x.name} title={x.name} /> : <span key={x.name}>{x.name}</span>))}</div>}
             <div className="bt"><button className="go" onClick={() => open(h)}>Where to watch</button><button className="b2" aria-pressed={saved.includes(h.key)} onClick={() => keep(h)}>{saved.includes(h.key) ? "Saved" : "Save"}</button></div>
           </section>

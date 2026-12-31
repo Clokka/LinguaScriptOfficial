@@ -163,3 +163,33 @@
 .fh .links a,.fh .links button{background:#fff;border-radius:99px;padding:13px 22px;font-weight:900}
 .fh .ask{padding:28px 24px 24px}.fh .ask h2{font-size:26px;font-weight:900;line-height:1.15}.fh .ask p{margin:10px 0 20px}
 .fh .ask .stop{background:#FFE3D3;color:#12261A;border-radius:99px;font-weight:900;font-size:18px;padding:15px 26px}
+
+/* /discover in the black look (Rowan chose "Discover 1", 31 Dec 2026). Colours only: the page's steps don't change.
+   The words to listen for are always circled in orange, like the words you tap in a video. */
+.fh.dk{background:#09090B;color:#fff;color-scheme:dark}
+.fh.dk .logo i{font-style:normal;color:#34C759}
+.fh.dk .nav select,.fh.dk .tabs button,.fh.dk .likes button{background:#18181B;color:#fff;box-shadow:inset 0 0 0 1px #3A3A40}
+.fh.dk .nav select option{background:#18181B;color:#fff}
+.fh.dk .tabs button[aria-pressed=true]{background:#fff;color:#09090B;box-shadow:none}
+.fh.dk .likes button[aria-pressed=true]{background:#34C759;color:#09090B;box-shadow:none}
+.fh.dk .ban{background:#18181B;border-radius:0}
+.fh.dk .ban::after{background:linear-gradient(rgba(9,9,11,.6),transparent 24%,rgba(9,9,11,.12) 40%,rgba(9,9,11,.92) 76%,#09090B)}
+.fh.dk .tag{background:#fff;color:#09090B}
+.fh.dk .tag.t2{background:#18181B;color:#fff;box-shadow:inset 0 0 0 1px #3A3A40}
+.fh.dk .w b{background:rgba(9,9,11,.72);color:#fff;border:3px solid #FF8A00;border-radius:14px;padding:4px 13px 5px}
+.fh.dk .b2{background:#fff;color:#09090B}
+.fh.dk .s1 .sub,.fh.dk .q,.fh.dk .cr{color:#C9CDD2}
+.fh.dk .ar{background:#fff;color:#09090B}
+.fh.dk .end{background:#18181B;box-shadow:inset 0 0 0 1px #2B2B30}
+.fh.dk .end .b2{background:#34C759}
+.fh.dk dialog{background:#18181B;color:#fff}
+.fh.dk dialog::backdrop{background:rgba(0,0,0,.78)}
+.fh.dk .x,.fh.dk .pl a,.fh.dk .pl span,.fh.dk .dl .land select{background:#2B2B30;color:#fff}
+.fh.dk .dl .b2{background:#fff}
+.fh.dk .dl .b3{background:#2B2B30;color:#fff}
+.fh.dk .lowtabs{background:#111113;box-shadow:0 -1px 0 #2B2B30}
+.fh.dk .lowtabs a{color:#C9CDD2}
+.fh.dk .lowtabs a.active{background:#fff;color:#09090B}
+.fh.dk .hw{color:#fff}
+@media(min-width:900px){.fh.dk .ban::after{background:linear-gradient(90deg,rgba(9,9,11,.9),rgba(9,9,11,.5) 42%,transparent 72%),linear-gradient(rgba(9,9,11,.5),transparent 22%,transparent 60%,#09090B)}}
+@media(max-width:899px){.fh.dk .any{background:#18181B}}
