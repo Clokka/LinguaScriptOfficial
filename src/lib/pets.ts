@@ -115,7 +115,7 @@ export function unlockLabel(unlock: UnlockMethod): string {
     case "videos":
       return `Watch ${unlock.count} videos`;
     case "achievement":
-      return "Coming later"; // nothing in the app or the database gives this one out yet
+      return "100 words in a week with friends"; // claim_friends_pet()
     case "seasonal":
       return "A gift from a friend";
   }

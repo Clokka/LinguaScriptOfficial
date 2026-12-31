@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { FlashcardReview } from "@/components/FlashcardReview";
 import { WordsHome } from "@/components/WordsHome";
+import { fiveToday } from "@/lib/fiveToday";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { getGuestWords } from "@/lib/guestWords";
@@ -278,6 +279,20 @@ const Flashcards = () => {
     // Once, after the cards load; openDeck/counts read the same allCards.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, allCards, langLinkChecked]);
+
+  // ?five=today (Friends, "Do mine"): only the 5 words you share with your buddy today.
+  const fiveDone = useRef(false);
+  useEffect(() => {
+    if (loading || fiveDone.current || !freshCards.current || new URLSearchParams(window.location.search).get("five") !== "today") return;
+    fiveDone.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    void fiveToday((learningLanguage || "fr").toLowerCase()).then((five) => {
+      const cards = five.map((w) => allCards.find((c) => normalizeToken(c.word) === normalizeToken(w.w))).filter(Boolean) as SavedWord[];
+      if (!cards.length) return;
+      setReviewCards(cards);
+      setActiveDeck((cards[0].state ?? "red") as DeckKey);
+    });
+  }, [loading, allCards, learningLanguage]);
 
   const flashcardData = reviewCards.map((c) => ({
     id: c.id,
