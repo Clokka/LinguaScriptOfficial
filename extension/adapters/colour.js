@@ -1,17 +1,12 @@
-// LinguaScript — "Highlight words" on every website (pop-up card, chrome.storage).
+// LinguaScript — your words in colour on every website (pop-up switch "On websites too", ls_always).
 //
-// Switched on by the pop-up's "Always colour words" switch (ls_always). What is
-// highlighted is chosen in ls_highlight:
-//   mode  'mine'     your saved words, in their deck colours (red/orange/green/gold)
-//         'top'      the most common words you haven't saved yet (orange tint)
-//         'mine+top' both of the above
-//         'unknown'  your saved words in colour, plus EVERY other word underlined
-//   topN  50 | 100 | 200 | 500 | 1000 (how many common words count as "top")
+// The same two things as in films, so there is one rule to learn:
+//   • your saved words in their colours (red, orange, green, gold)
+//   • the next 50 common words you haven't saved (GET_RING_POOL), if "Circle common words" (ls_rings)
+//     is on, with the same extra options (ls_ring_mode, ls_ring_size). Each one is marked once on a page, so a page never turns into a wall of orange.
 //
-// Uses the CSS Custom Highlight API: the page's own text is coloured or
-// underlined, and the page is never rewritten. A click on a highlighted word
-// opens its card. Status goes to ls_highlight_status so the pop-up can say why
-// nothing is showing (e.g. not signed in, or language not supported yet).
+// Uses the CSS Custom Highlight API: the page is never rewritten. That can't draw a ring, so common
+// words get a soft orange background here. Nothing is ever underlined. A click opens the word's card.
 (() => {
   const C = window.LSCore;
   if (!C || window.__lsColour || !window.CSS?.highlights || typeof Highlight === 'undefined') return;
@@ -23,24 +18,15 @@
   const MAX_HITS = 15000;
   const DARK_TEXT = { red: '#FF3B30', orange: '#FF8A00', green: '#34C759', gold: '#FFD54A' }; // on dark pages
   const LIGHT_TEXT = { red: '#D92B21', orange: '#C05F00', green: '#34C759', gold: '#B07A00' }; // on light pages
-  const DEFAULTS = { mode: 'mine', topN: 50 };
-  const MODES = ['mine', 'top', 'mine+top', 'unknown'];
-
-  let settings = { ...DEFAULTS };
-  let on = false, observer = null, timer = null, poll = null, loading = null;
-  let commonSet = new Set(), commonKey = '';
+  let on = false, observer = null, timer = null, poll = null;
+  let commonSet = new Set(), mode = 'both';
   let bg = new WeakMap();
 
   const css = [
     ...DECK_STATES.map((s) => `::highlight(ls-hl-${s}){color:${LIGHT_TEXT[s]};}::highlight(ls-hl-${s}-dark){color:${DARK_TEXT[s]};}`),
     '::highlight(ls-hl-top){background-color:rgba(249,115,22,0.22);}',
     '::highlight(ls-hl-top-dark){background-color:rgba(249,115,22,0.35);}',
-    '::highlight(ls-hl-unknown){text-decoration:underline wavy #659df2;text-decoration-thickness:1px;}',
   ].join('');
-
-  const wantsDeck = () => settings.mode === 'mine' || settings.mode === 'mine+top' || settings.mode === 'unknown';
-  const wantsTop = () => settings.mode === 'top' || settings.mode === 'mine+top';
-  const wantsUnknown = () => settings.mode === 'unknown';
 
   function onDark(el) {
     if (bg.has(el)) return bg.get(el);
@@ -69,21 +55,20 @@
 
   function clear() {
     DECK_STATES.forEach((s) => { CSS.highlights.delete(`ls-hl-${s}`); CSS.highlights.delete(`ls-hl-${s}-dark`); });
-    ['ls-hl-top', 'ls-hl-top-dark', 'ls-hl-unknown'].forEach((n) => CSS.highlights.delete(n));
+    ['ls-hl-top', 'ls-hl-top-dark'].forEach((n) => CSS.highlights.delete(n));
   }
 
   // Which highlight a word gets, or null. Deck words win over common words.
   function kindOf(word, norm, deckState) {
-    if (deckState && wantsDeck()) return 'deck';
-    if (!deckState && wantsTop() && commonSet.has(norm)) return 'top';
-    if (!deckState && wantsUnknown() && norm.length > 1) return 'unknown';
+    if (deckState) return mode === 'common' ? null : 'deck';
+    if (commonSet.has(norm) || (mode === 'unknown' && norm.length > 1)) return 'top';
     return null;
   }
 
   function paint() {
     timer = null;
     if (!on || !document.body) return;
-    const sets = {};
+    const sets = {}, marked = new Set();
     let hits = 0;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node && hits < MAX_HITS; node = walker.nextNode()) {
@@ -94,11 +79,11 @@
         const norm = C.normalizeToken(word);
         const state = C.Deck.stateOf(word);
         const kind = kindOf(word, norm, state);
-        if (!kind) continue;
+        if (!kind || (kind === 'top' && marked.has(norm))) continue;
+        if (kind === 'top') marked.add(norm);
         let name;
         if (kind === 'deck') name = `ls-hl-${state}${onDark(el) ? '-dark' : ''}`;
-        else if (kind === 'top') name = `ls-hl-top${onDark(el) ? '-dark' : ''}`;
-        else name = 'ls-hl-unknown';
+        else name = `ls-hl-top${onDark(el) ? '-dark' : ''}`;
         const range = document.createRange();
         range.setStart(node, start); range.setEnd(node, end);
         (sets[name] ||= new Highlight()).add(range);
@@ -111,33 +96,16 @@
 
   const schedule = () => { if (on && !timer) timer = setTimeout(paint, 600); };
 
-  // Load the top-N common words for the current language and size (once per change).
+  // The same common words the films circle. Saving one takes it off the list.
   async function loadCommon() {
-    const key = `${C.learningLang}|${settings.topN}`;
-    if (key === commonKey && !loading) return;
-    loading = (async () => {
-      const res = await new Promise((r) => {
-        try { chrome.runtime.sendMessage({ type: 'GET_COMMON_WORDS', language: C.learningLang, count: settings.topN }, (x) => r(chrome.runtime.lastError ? null : x)); }
-        catch { r(null); }
-      });
-      commonSet = new Set(res?.ok && res.supported ? res.words : []);
-      commonKey = key;
-      const signedIn = await C.Deck.refresh(true);
-      chrome.storage.local.set({
-        ls_highlight_status: {
-          language: C.learningLang,
-          mode: settings.mode,
-          topN: settings.topN,
-          supported: !!(res?.ok && res.supported) || wantsDeck(),
-          commonSource: res?.source || 'none',
-          commonCount: commonSet.size,
-          signedIn: !!signedIn,
-          deckCount: C.Deck._map.size,
-          updated: Date.now(),
-        },
-      });
-    })().finally(() => { loading = null; });
-    return loading;
+    const { ls_rings: rings = true, ls_ring_mode = 'both', ls_ring_size: size = 50 } = await chrome.storage.local.get(['ls_rings', 'ls_ring_mode', 'ls_ring_size']);
+    mode = rings === false ? 'both' : ls_ring_mode;
+    const res = rings === false ? null : await new Promise((r) => {
+      try { chrome.runtime.sendMessage({ type: 'GET_RING_POOL', language: C.learningLang, size }, (x) => r(chrome.runtime.lastError ? null : x)); }
+      catch { r(null); }
+    });
+    commonSet = new Set((res?.ok && res.words) || []);
+    await C.Deck.refresh(true);
   }
 
   // Deck changes (refresh, save, language switch) repaint the page too.
@@ -171,14 +139,6 @@
     }
   });
 
-  function readSettings(stored) {
-    const h = stored || {};
-    settings = {
-      mode: MODES.includes(h.mode) ? h.mode : DEFAULTS.mode,
-      topN: [50, 100, 200, 500, 1000].includes(Number(h.topN)) ? Number(h.topN) : DEFAULTS.topN,
-    };
-  }
-
   async function start() {
     if (on) return; on = true;
     if (!document.getElementById('ls-styles')) C.injectStyles();
@@ -186,8 +146,6 @@
     style.id = 'ls-colour-styles'; style.textContent = css;
     document.head.appendChild(style);
     await C.loadLangs();
-    const { ls_highlight } = await new Promise((r) => chrome.storage.local.get('ls_highlight', r));
-    readSettings(ls_highlight);
     await loadCommon();
     if (!on) return;
     observer = new MutationObserver(schedule);
@@ -199,17 +157,14 @@
   function stop() {
     on = false;
     observer?.disconnect(); clearInterval(poll); clearTimeout(timer); timer = null;
-    clear(); bg = new WeakMap(); commonSet = new Set(); commonKey = '';
+    clear(); bg = new WeakMap(); commonSet = new Set();
     document.getElementById('ls-colour-styles')?.remove();
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes.ls_always) changes.ls_always.newValue ? start() : stop();
-    if (changes.ls_highlight && on) {
-      readSettings(changes.ls_highlight.newValue);
-      loadCommon().then(schedule);
-    }
+    if (on && (changes.ls_rings || changes.ls_ring_mode || changes.ls_ring_size || changes.ls_ring_status)) loadCommon().then(schedule);
   });
   chrome.storage.local.get('ls_always', ({ ls_always }) => { if (ls_always) start(); });
 })();

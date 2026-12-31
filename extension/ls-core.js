@@ -391,6 +391,10 @@
   // When the last word of a deck is saved, the next 50 load. Per line it stops
   // at RINGS_PER_LINE so a line of very common words never turns into a wall
   // of circles. The pop-up switch "Circle common words" (ls_rings) turns it off.
+  // Its extra options: ls_ring_mode = 'both' (my words in colour + common words
+  // circled, the default), 'common' (common words only, my colours hidden) or
+  // 'unknown' (my colours + a circle round every word not saved yet), and
+  // ls_ring_size = how many common words at once (50, 100, 200, 500, 1000).
   const RINGS_PER_LINE = 4;
   const GOLD_HEX = { core: '#FFD54A', glow: 'rgba(255,200,60,0.55)' }; // GOLD in src/lib/goldenReveal.ts
   const Rings = {
@@ -399,6 +403,7 @@
     _picked: new Set(),
     _lineCount: 0,
     _on: true,
+    _mode: 'both',
     band: 0,
     total: 0,
 
@@ -410,10 +415,13 @@
     },
     async load() {
       const lang = learningLang;
-      const { ls_rings } = await getStorage({ ls_rings: true });
+      const { ls_rings, ls_ring_mode, ls_ring_size } = await getStorage({ ls_rings: true, ls_ring_mode: 'both', ls_ring_size: 50 });
       this._on = ls_rings !== false;
+      this._mode = ls_ring_mode;
+      this._picked.clear();
+      document.documentElement.toggleAttribute('data-ls-common-only', this._on && this._mode === 'common');
       if (!this._on) { this._pool = new Set(); this._picked.clear(); this.band = 0; Deck.repaintAll(); return; }
-      const res = await send({ type: 'GET_RING_POOL', language: lang });
+      const res = await send({ type: 'GET_RING_POOL', language: lang, size: ls_ring_size });
       if (!res?.ok || lang !== learningLang || !this._on) return;
       this._pool = new Set((res.words || []).map(normalizeToken));
       this.band = res.band || 0;
@@ -435,7 +443,9 @@
     // Every ring on the line counts toward RINGS_PER_LINE, new words and ones
     // ringed on earlier lines alike.
     claim(key) {
-      if (!key || Deck.stateOf(key) || !this._pool.has(key) || this._lineCount >= RINGS_PER_LINE) return false;
+      if (!this._on || !key || Deck.stateOf(key)) return false;
+      const every = this._mode === 'unknown';
+      if (every ? !/\p{L}/u.test(key) : !this._pool.has(key) || this._lineCount >= RINGS_PER_LINE) return false;
       this._lineCount++;
       if (!this._picked.has(key)) {
         this._picked.add(key);
@@ -445,6 +455,16 @@
       return true;
     },
     has(key) { return this._pool.has(key); },
+    // A changed option shows on the words already on screen, not only on the next line.
+    reclaim() {
+      this._lineCount = 0;
+      document.querySelectorAll('#ls-primary .ls-word').forEach((el) => {
+        const key = el.dataset.word;
+        delete el.dataset.noRing;
+        if (!this.claim(key) && this.isPicked(key)) el.dataset.noRing = '1';
+        Deck.paint(el, key);
+      });
+    },
     saved(key) {
       if (!this._pool.delete(key)) return;
       // That was the last word of this deck: open the next 50.
@@ -453,7 +473,7 @@
     },
   };
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.ls_rings) Rings.load();
+    if (area === 'local' && (changes.ls_rings || changes.ls_ring_mode || changes.ls_ring_size)) Rings.load().then(() => Rings.reclaim());
   });
 
   // ══ Today's word goal — the same count as the app ════════════════════════════
@@ -537,7 +557,7 @@
     // and got saved as a "phrase". Offer a translation, but not a save.
     const wrongScript = !tier && !wordFitsLanguage(clean, learningLang);
     const tierLabel = wrongScript ? `⚠️ Not ${langName(learningLang)}`
-      : TIERS[tier] || (ringed ? '⭕ Common word · worth learning' : '⬜ Unseen');
+      : TIERS[tier] || (ringed && Rings.has(clean) ? '⭕ Common word · worth learning' : '⬜ Unseen');
     const tierColor = wrongScript ? '#FFD54A' : Deck.PALETTE[tier] || (ringed ? Deck.PALETTE.orange : '#888');
     const alreadySaved = !!tier;
 
@@ -1477,6 +1497,7 @@
     .ls-gold   { color:${Deck.PALETTE.gold} !important; text-shadow:none !important; background:linear-gradient(100deg, ${Deck.PALETTE.gold} 0%, ${Deck.PALETTE.gold} 35%, #FFF6C8 50%, ${Deck.PALETTE.gold} 65%, ${Deck.PALETTE.gold} 100%); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:ls-glimmer 2.2s linear infinite; filter:drop-shadow(0 0 6px ${GOLD_HEX.glow}) drop-shadow(0 2px 4px rgba(0,0,0,0.85)); }
     @keyframes ls-glimmer { 0% { background-position:-100% 0; } 100% { background-position:200% 0; } }
     @media (prefers-reduced-motion: reduce) { .ls-gold { animation:none; } }
+    [data-ls-common-only] .ls-word:is(.ls-red,.ls-orange,.ls-green,.ls-gold) { color:inherit !important; -webkit-text-fill-color:currentColor; background:none; animation:none; }
     .ls-word.ls-gold:hover { -webkit-text-fill-color:${Deck.PALETTE.gold}; }
 
     /* Ring: one of this video's common words to learn (.ls-target-ring in src/index.css). */

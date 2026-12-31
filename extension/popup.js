@@ -124,13 +124,13 @@ $('site-on').addEventListener('click', () => {
 $('site-off').addEventListener('click', async () => {
   if (!siteOrigins?.length) return;
   await chrome.storage.local.set({ ls_video_sites: (await chosenSites()).filter((o) => !siteOrigins.includes(o)) });
-  // With "Always colour words" on, one site's permission can't be handed back.
+  // With "On websites too" on, one site's permission can't be handed back.
   chrome.permissions.remove({ origins: siteOrigins }, () => { void chrome.runtime.lastError; send({ type: 'SYNC_VIDEO_SITES' }); loadSite(); });
 });
 
 const chosenSites = async () => (await chrome.storage.local.get('ls_video_sites')).ls_video_sites || [];
 
-// "Always colour words": deck colours on every website. The all-sites
+// "On websites too": the same colours and common words on every website. The all-sites
 // permission is asked for here, at the click, and handed back when switched off.
 const ALL_SITES = ['http://*/*', 'https://*/*'];
 async function showAlways() {
@@ -138,8 +138,8 @@ async function showAlways() {
   const on = !!wanted && await chrome.permissions.contains({ origins: ALL_SITES }).catch(() => false);
   $('always-switch').setAttribute('aria-checked', String(on));
   $('always-text').textContent = on
-    ? 'On. Your saved words are red, orange, green or gold on websites. Click one to see it, or highlight a new word to add it. Alt+K turns this off and on.'
-    : 'Off. Turn it on to colour your saved words on every website. Chrome will ask your permission.';
+    ? 'Your words are in colour on every website'
+    : 'Now it’s only in films and videos';
 }
 $('always-switch').addEventListener('click', () => {
   const on = $('always-switch').getAttribute('aria-checked') !== 'true';
@@ -156,39 +156,6 @@ $('always-switch').addEventListener('click', () => {
   });
 });
 showAlways();
-
-// What to highlight: My words, Common words, both, or every unknown word,
-// and how many common words count as "top" (Top 50 … Top 1000).
-const HL_DEFAULTS = { mode: 'mine', topN: 50 };
-async function showHighlight() {
-  const { ls_highlight, ls_highlight_status: st, ls_always } = await chrome.storage.local.get(['ls_highlight', 'ls_highlight_status', 'ls_always']);
-  const hl = { ...HL_DEFAULTS, ...(ls_highlight || {}) };
-  document.querySelectorAll('#hl-modes .lang-btn').forEach((b) => { b.classList.toggle('on', b.dataset.mode === hl.mode); b.disabled = !ls_always; });
-  document.querySelectorAll('#hl-topn .lang-btn').forEach((b) => { b.classList.toggle('on', Number(b.dataset.n) === hl.topN); b.disabled = !ls_always; });
-  const status = $('hl-status');
-  if (!ls_always) { status.textContent = 'Turn on “Always colour words” above to choose what is highlighted.'; return; }
-  if (!st || st.language === undefined) { status.textContent = 'Open a video or a web page to see highlights.'; return; }
-  const lines = [];
-  if (!st.supported && hl.mode !== 'mine') lines.push('No common-word list for this language yet, so only your saved words can show. (Chinese, Japanese and Thai coming next.)');
-  if (hl.mode !== 'top' && !st.signedIn) lines.push('Log in on linguascript.co.uk to colour your saved words. Common words still show.');
-  if (hl.mode !== 'mine' && st.supported) lines.push(`Highlighting ${st.commonCount} common words (Top ${st.topN}) from ${st.commonSource === 'app' ? 'your app list' : 'the offline list'}.`);
-  if (!lines.length) lines.push(`${st.deckCount || 0} saved words${st.signedIn ? '' : ' (not signed in)'}.`);
-  status.textContent = lines.join(' ');
-}
-document.querySelectorAll('#hl-modes .lang-btn').forEach((b) => b.addEventListener('click', async () => {
-  const { ls_highlight } = await chrome.storage.local.get('ls_highlight');
-  await chrome.storage.local.set({ ls_highlight: { ...HL_DEFAULTS, ...(ls_highlight || {}), mode: b.dataset.mode } });
-  showHighlight();
-}));
-document.querySelectorAll('#hl-topn .lang-btn').forEach((b) => b.addEventListener('click', async () => {
-  const { ls_highlight } = await chrome.storage.local.get('ls_highlight');
-  await chrome.storage.local.set({ ls_highlight: { ...HL_DEFAULTS, ...(ls_highlight || {}), topN: Number(b.dataset.n) } });
-  showHighlight();
-}));
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && (changes.ls_highlight || changes.ls_highlight_status || changes.ls_always)) showHighlight();
-});
-showHighlight();
 
 // Translation line: Blurred (hover to read it, the default), Always or Off.
 async function loadSecondary() {
@@ -263,19 +230,39 @@ init();
 // "Circle common words": the current Common Words deck (Top 50, 100, 150…) is
 // circled in videos. ls-core.js writes ls_ring_status so we can say which deck.
 async function showRings() {
-  const { ls_rings: on = true, ls_ring_status: st } = await chrome.storage.local.get(['ls_rings', 'ls_ring_status']);
+  const { ls_rings: on = true, ls_ring_status: st, ls_ring_mode: mode = 'both', ls_ring_size: size = 50 } =
+    await chrome.storage.local.get(['ls_rings', 'ls_ring_status', 'ls_ring_mode', 'ls_ring_size']);
+  const every = mode === 'unknown';
   $('rings-switch').setAttribute('aria-checked', String(on !== false));
+  $('ring-more').classList.toggle('hidden', on === false);
+  $('ring-many').classList.toggle('hidden', every);
+  document.querySelectorAll('#ring-modes .lang-btn').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
+  document.querySelectorAll('#ring-sizes .lang-btn').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === Number(size)));
   const text = $('rings-text');
-  if (on === false) text.textContent = 'Off. Turn it on to circle the most common words you haven’t saved yet, 50 at a time.';
-  else if (st?.done) text.textContent = 'You’ve saved every common word in the list. Amazing! 🎉';
-  else if (st?.band) text.textContent = `Now circling: Top ${st.band} · ${st.left} word${st.left === 1 ? '' : 's'} left to save. Save them all to unlock Top ${st.band + 50}.`;
+  if (on === false) text.textContent = 'Off. Only your saved words are in colour';
+  else if (every) text.textContent = 'Every word you haven’t saved yet';
+  else if (st?.done) text.textContent = 'You’ve saved every common word';
+  else if (st?.left && st.band >= size) text.textContent = `${st.left} word${st.left === 1 ? '' : 's'} left in the top ${st.band}`;
+  else text.textContent = `The top ${size} words you haven’t saved yet`;
 }
+document.querySelectorAll('#ring-modes .lang-btn').forEach((b) => b.addEventListener('click', async () => {
+  await chrome.storage.local.set({ ls_ring_mode: b.dataset.v });
+  showRings();
+}));
+document.querySelectorAll('#ring-sizes .lang-btn').forEach((b) => b.addEventListener('click', async () => {
+  // The old count belongs to the old size; an open film or website writes the new one.
+  await chrome.storage.local.remove('ls_ring_status');
+  await chrome.storage.local.set({ ls_ring_size: Number(b.dataset.v) });
+  showRings();
+}));
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.ls_ring_status) showRings(); });
 $('rings-switch').addEventListener('click', async () => {
   const on = $('rings-switch').getAttribute('aria-checked') !== 'true';
   await chrome.storage.local.set({ ls_rings: on });
   showRings();
 });
 showRings();
+chrome.storage.local.remove(['ls_highlight', 'ls_highlight_status']); // settings from before 2.4.0
 
 // ─── Vocabulary growth + Share my progress ───────────────────────────────────
 // background.js getProgress: share of all words spoken in films & TV that are

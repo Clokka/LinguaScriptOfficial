@@ -32,7 +32,7 @@ const PrivacyExtension = () => (
           <li><b>netflix.com</b> — to show the subtitle overlay on Netflix and read the
             subtitle text on screen while you watch.</li>
           <li><b>Other websites (optional)</b> — only if you turn on a video site or
-            "Always colour words". The page's text is checked on your device to colour your
+            "On websites too". The page's text is checked on your device to colour your
             saved words; it is not stored or sent to us unless you save a word, and then the
             word and the sentence around it are saved. Turn it off at any time.</li>
           <li><b>translate.googleapis.com</b> — to translate a word or subtitle line into your
