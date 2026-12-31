@@ -1,3 +1,5 @@
+> Replaced on 31 Dec 2026 (extension 2.4.0): the modes, Top N sizes and blue underline below were removed. See "Words in colour" in AGENTS.md.
+
 # Chrome extension: highlight settings audit and plan
 
 ## Audit: why the highlight features never worked properly

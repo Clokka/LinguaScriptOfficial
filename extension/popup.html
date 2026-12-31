@@ -57,6 +57,12 @@
     .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #F5F5F7; transition: transform .2s ease; }
     .switch[aria-checked="true"] { background: var(--orange); }
     .switch[aria-checked="true"]::after { transform: translateX(18px); }
+    .line { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .line b { font-size: 14px; font-weight: 700; }
+    .line .lead { font-size: 12px; margin-top: 4px; }
+    .dots { display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; font-weight: 600; }
+    .dots i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+    .line .ring-demo { margin-right: 4px; }
     .ring-demo { display: inline-block; padding: 0 5px; border-radius: 8px; box-shadow: 0 0 0 2px rgba(249,115,22,0.95); color: var(--fg); }
   </style>
 </head>
@@ -111,28 +117,16 @@
       <button class="link-btn hidden" id="site-off" type="button" style="margin-top:6px;">Turn off for this site</button>
     </div>
     <div class="card">
-      <div class="switch-row">
-        <span class="goal-label" id="always-label">🦎&nbsp; Always colour words</span>
+      <span class="goal-label">Words in colour</span>
+      <div class="dots"><span><i style="background:var(--red)"></i>New</span><span><i style="background:var(--orange)"></i>Learning</span><span><i style="background:var(--green)"></i>Known</span><span><i style="background:#FFD54A"></i>See again</span></div>
+      <div class="switch-row line">
+        <div><b id="rings-label"><span class="ring-demo">Circle</span> common words</b><p class="lead" id="rings-text">50 words you haven’t saved yet</p></div>
+        <button class="switch" id="rings-switch" type="button" role="switch" aria-checked="true" aria-labelledby="rings-label"></button>
+      </div>
+      <div class="switch-row line">
+        <div><b id="always-label">On websites too</b><p class="lead" id="always-text">Now it’s only in films and videos</p></div>
         <button class="switch" id="always-switch" type="button" role="switch" aria-checked="false" aria-labelledby="always-label"></button>
       </div>
-      <p class="lead" id="always-text" style="font-size:12px; margin:6px 0 0;"></p>
-      <span class="goal-label" style="display:block; margin-top:12px;">What to highlight</span>
-      <div class="langs" id="hl-modes" style="margin-top:8px; flex-wrap:wrap;">
-        <button class="lang-btn" data-mode="mine" type="button">My words</button>
-        <button class="lang-btn" data-mode="top" type="button">Common words</button>
-        <button class="lang-btn" data-mode="mine+top" type="button">My words + common</button>
-        <button class="lang-btn" data-mode="unknown" type="button">Every unknown word</button>
-      </div>
-      <span class="goal-label" style="display:block; margin-top:10px;">How many common words</span>
-      <div class="langs" id="hl-topn" style="margin-top:8px; flex-wrap:wrap;">
-        <button class="lang-btn" data-n="50" type="button">Top 50</button>
-        <button class="lang-btn" data-n="100" type="button">Top 100</button>
-        <button class="lang-btn" data-n="200" type="button">Top 200</button>
-        <button class="lang-btn" data-n="500" type="button">Top 500</button>
-        <button class="lang-btn" data-n="1000" type="button">Top 1000</button>
-      </div>
-      <p class="lead" id="hl-status" style="font-size:12px; margin:8px 0 0;"></p>
-      <p class="lead" style="font-size:11px; margin:6px 0 0;">Common words: highlighted in orange. Every unknown word: underlined in blue. Your saved words keep their colours.</p>
     </div>
     <div class="card">
       <span class="goal-label">Translation under the subtitles</span>
@@ -157,14 +151,7 @@
       <p class="lead hidden" id="share-note" style="font-size:12px; margin:6px 0 0; color:var(--green);"></p>
       <p class="growth-src">Counted from real word counts in films &amp; TV: OpenSubtitles 2018 via <a href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noopener noreferrer">FrequencyWords</a> (CC BY-SA 4.0).</p>
     </div>
-    <div class="card">
-      <div class="switch-row">
-        <span class="goal-label" id="rings-label"><span class="ring-demo">⭕</span>&nbsp; Circle common words</span>
-        <button class="switch" id="rings-switch" type="button" role="switch" aria-checked="true" aria-labelledby="rings-label"></button>
-      </div>
-      <p class="lead" id="rings-text" style="font-size:12px; margin:6px 0 0;">Circles the most common words you haven’t saved yet, 50 at a time: Top 50 first, then Top 100, 150…</p>
-    </div>
-    <p class="lead" style="font-size:12px;">Tip: on any website press <b>Alt+L</b> to colour the words you’ve saved. Highlight a word, then right-click → <b>Add to LinguaScript</b>.</p>
+    <p class="lead" style="font-size:12px;">Tip: select a word on any website, then right-click → <b>Add to LinguaScript</b>.</p>
     <div class="row">
       <a class="btn btn-primary" style="flex:1" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">YouTube</a>
       <a class="btn btn-primary" style="flex:1" href="https://www.netflix.com" target="_blank" rel="noopener noreferrer">Netflix</a>

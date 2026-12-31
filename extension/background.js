@@ -475,10 +475,15 @@ async function getCommonWords(lang) {
     `${SUPABASE_URL}/rest/v1/core_vocabulary?language=eq.${encodeURIComponent(lang)}&select=word,rank&order=rank.asc&limit=3000`,
     { headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` } }
   ).catch(() => null);
-  if (!res?.ok) return hit?.words || [];
+  let rows = res?.ok ? await res.json().catch(() => []) : [];
+  // The server has no list (or can't be reached): use the one inside the extension.
+  if (!rows.length) {
+    if (hit) return hit.words;
+    rows = ((await loadCoverage(lang))?.words || []).map((word, i) => ({ word, rank: i + 1 }));
+  }
   const seen = new Set();
   const words = [];
-  for (const row of await res.json()) {
+  for (const row of rows) {
     const w = normalizeToken(row.word);
     // Phrases can't match a single subtitle word; single letters are mostly noise.
     if (!w || seen.has(w) || /\s/.test(w) || (!SEGMENTED.has(lang) && w.length < 2)) continue;
@@ -487,24 +492,6 @@ async function getCommonWords(lang) {
   }
   if (words.length) _commonCache.set(lang, { ts: Date.now(), words });
   return words;
-}
-
-// Top N common words for the highlight settings (see GET_COMMON_WORDS).
-// Segmented scripts (Chinese, Japanese, Thai) can't be matched word-for-word
-// yet, so they report supported: false instead of highlighting nothing silently.
-async function getCommonWordsFor(language, count = 50) {
-  const lang = String(language || '').toLowerCase();
-  const n = Math.min(Math.max(Number(count) || 50, 10), 5000);
-  if (!lang || SEGMENTED.has(lang)) return { ok: true, words: [], language: lang, source: 'none', supported: false };
-  let words = [];
-  let source = 'app';
-  try { words = (await getCommonWords(lang)).slice(0, n).map((c) => c.word); } catch { words = []; }
-  if (!words.length) {
-    source = 'bundled';
-    const cov = await loadCoverage(lang);
-    if (cov) words = [...new Set(cov.words.filter(Boolean))].slice(0, n);
-  }
-  return { ok: true, words, language: lang, source, supported: words.length > 0 };
 }
 
 async function getRingPool(language) {
@@ -927,12 +914,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return { ok: true, tokenHash: data.token_hash };
       })(), sendResponse);
 
-    // The top N common words for a language, for the highlight settings.
-    // Signed in: the app's own Common Words list. Signed out or unavailable:
-    // the frequency list bundled with the extension (works offline).
-    case 'GET_COMMON_WORDS':
-      return reply(getCommonWordsFor(msg.language, msg.count), sendResponse);
-
     // The next common words to ring for this language.
     case 'GET_RING_POOL':
       return reply(getRingPool(msg.language), sendResponse);
@@ -984,7 +965,7 @@ async function toggleReader(tabId) {
 }
 
 // Reading on any site is switched on with Alt+L only for now (no menus, no pop-up button).
-// Alt+K: "Always colour words" on/off from any page. The first time, Chrome's
+// Alt+K: "On websites too" on/off from any page. The first time, Chrome's
 // permission is needed, so the pop-up opens for the learner to flip the switch.
 async function toggleAlways() {
   const { ls_always: wanted } = await chrome.storage.local.get('ls_always');
@@ -1030,7 +1011,7 @@ async function videoOrigins() {
   const { origins = [] } = await chrome.permissions.getAll();
   // Only single sites the learner chose — never a blanket "all sites" grant.
   // ls_video_sites remembers the choices, because the all-sites grant for
-  // "Always colour words" can swallow the single-site entries.
+  // "On websites too" can swallow the single-site entries.
   const { ls_video_sites: chosen = [] } = await chrome.storage.local.get('ls_video_sites');
   const kept = [];
   for (const o of chosen) if (await chrome.permissions.contains({ origins: [o] }).catch(() => false)) kept.push(o);
@@ -1039,7 +1020,7 @@ async function videoOrigins() {
     .filter((o) => !BUILT_IN_ORIGINS.has(o));
 }
 
-// ─── "Always colour words" on every website ────────────────────────────────────
+// ─── "On websites too" on every website ────────────────────────────────────
 // Off unless the learner turns it on in the pop-up, which asks for the optional
 // all-sites permission at that click.
 const ALL_SITES = ['http://*/*', 'https://*/*'];
