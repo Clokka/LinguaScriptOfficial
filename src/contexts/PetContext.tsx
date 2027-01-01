@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { PETS } from "@/lib/pets";
@@ -13,6 +13,11 @@ interface PetContextValue {
   setActivePet: (petId: string) => Promise<void>;
   petCollection: string[];
   addToCollection: (petId: string) => Promise<void>;
+  /** What each of my animals has on, and what it owns but isn't wearing. */
+  wear: Record<string, string[]>;
+  clothes: Record<string, string[]>;
+  loadWear: () => Promise<void>;
+  setDressed: (petId: string, on: boolean) => Promise<boolean>;
   reaction: ReactionType;
   triggerReaction: (type: ReactionType, durationMs?: number) => void;
   isCompanionVisible: boolean;
@@ -35,6 +40,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [activePet, setActivePetState] = useState<string | null>(null);
   const [petCollection, setPetCollection] = useState<string[]>([]);
+  const [equipment, setEquipment] = useState<{ pet_id: string; accessory_id: string; equipped: boolean }[]>([]);
   const [reaction, setReaction] = useState<ReactionType>("idle");
   const [isCompanionVisible, setIsCompanionVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -112,6 +118,26 @@ export function PetProvider({ children }: { children: ReactNode }) {
     loadPets();
   }, [user]);
 
+  const loadWear = useCallback(async () => {
+    if (!user) { setEquipment([]); return; }
+    const { data } = await (supabase as any).from("pet_equipment").select("pet_id, accessory_id, equipped").eq("user_id", user.id);
+    if (data) setEquipment(data);
+  }, [user]);
+  useEffect(() => { void loadWear(); }, [loadWear]);
+
+  const setDressed = useCallback(async (petId: string, on: boolean) => {
+    if (!user) return false;
+    const { error } = await (supabase as any).from("pet_equipment").update({ equipped: on }).eq("user_id", user.id).eq("pet_id", petId);
+    if (!error) setEquipment((all) => all.map((e) => (e.pet_id === petId ? { ...e, equipped: on } : e)));
+    return !error;
+  }, [user]);
+
+  const { wear, clothes } = useMemo(() => {
+    const wear: Record<string, string[]> = {}, clothes: Record<string, string[]> = {};
+    for (const e of equipment) { (clothes[e.pet_id] ??= []).push(e.accessory_id); if (e.equipped) (wear[e.pet_id] ??= []).push(e.accessory_id); }
+    return { wear, clothes };
+  }, [equipment]);
+
   const setActivePet = useCallback(async (petId: string) => {
     setActivePetState(petId);
     setIsCompanionVisible(true);
@@ -157,6 +183,10 @@ export function PetProvider({ children }: { children: ReactNode }) {
       setActivePet,
       petCollection,
       addToCollection,
+      wear,
+      clothes,
+      loadWear,
+      setDressed,
       reaction,
       triggerReaction,
       isCompanionVisible,

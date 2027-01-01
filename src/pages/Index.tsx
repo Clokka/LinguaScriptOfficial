@@ -1,3 +1,4 @@
+import { isGift } from "@/lib/giftLink";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -61,7 +62,7 @@ const Index = () => {
   if (loading) return <PageLoading />;
   if (!user) return isInApp() ? <AppWelcome /> : <LiveHome />;
   if (onboarded === null) return <PageLoading />;
-  return <Navigate to={onboarded ? next ?? "/home" : "/onboarding"} replace />;
+  return <Navigate to={onboarded || isGift(next) ? next ?? "/home" : "/onboarding"} replace />;
 };
 
 

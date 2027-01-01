@@ -1,273 +1,168 @@
-import { useEffect, useRef, useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, AlertCircle, Crown } from "lucide-react";
+// A gift link: /pro-chameleon?token=… The animal, its clothes and the Pro time come from the link.
+// Made for one person (to_name) it shows their name and who it is from, works once, and ends with
+// "Add … as a friend". Without a name it is an open giveaway that anyone can claim once.
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { GiftUnboxScene, type GiftUnboxHandle } from "@/components/pets/GiftUnboxScene";
-import { MagneticButton } from "@/components/landing/MagneticButton";
-import { DECK } from "@/lib/deck-colors";
-import { proGiftName } from "@/lib/proLength";
-import { getPetById } from "@/lib/pets";
-import { useCookieGap } from "@/components/gift/useCookieGap";
 import { usePet } from "@/contexts/PetContext";
+import { getPetById } from "@/lib/pets";
+import { proGiftName } from "@/lib/proLength";
+import { useCookieGap } from "@/components/gift/useCookieGap";
+import type { GiftSceneHandle } from "@/components/pets/GiftScene";
+import { Seo } from "@/components/Seo";
+import "./discover.css";
+import "./black.css";
+import "./gift-one.css";
 
-/**
- * Pro + pet giveaway: the animal and extras come from the link (separate from the one-time chameleon gift).
- *
- * A single reusable link: unlimited people can claim it. The present opens for
- * everyone; keeping the pet + Pro requires an account. Claims are
- * recorded in pro_chameleon_claims so admins can see every redeemer.
- */
-type RpcFn = (
-  fn: string,
-  args?: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string } | null }>;
+const GiftScene = lazy(() => import("@/components/pets/GiftScene"));
+
+// These functions are newer than the generated types.
+const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: any; error: { message: string } | null }>;
 
 type Phase = "loading" | "invalid" | "closed" | "opening" | "opened" | "claiming" | "claimed";
+interface Info { pet: string; extras: string[]; days: number | null; to: string | null; from: string | null; mine: boolean; friends: boolean }
 
-const ERROR_COPY: Record<string, string> = {
-  not_found: "This giveaway link doesn't exist.",
-  inactive: "This giveaway has ended.",
-  already_claimed: "You've already used this gift, and its Pro time has run out.",
-  not_signed_in: "Please create an account to claim your gift.",
+const WHY: Record<string, string> = {
+  not_found: "We can’t find this gift. Please check the link.",
+  inactive: "This gift isn’t open any more.",
+  taken: "Somebody has already opened this gift.",
+  already_claimed: "You already had this gift, and its Pro time is over.",
+  not_signed_in: "Please sign in to keep your gift.",
 };
+const FAILED = "That didn’t work. Please try again.";
+
+async function petals() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  try {
+    const confetti = (await import("canvas-confetti")).default;
+    const drop = (x: number) => confetti({ particleCount: 26, angle: 270, spread: 70, startVelocity: 14, gravity: 0.55, ticks: 320, drift: x < 0.5 ? 0.3 : -0.3, scalar: 1.25, origin: { x, y: -0.08 }, shapes: ["circle", "star"], colors: ["#FF9CC4", "#FFD0E2", "#FFFFFF", "#E77CAE"] });
+    drop(0.2); drop(0.8);
+    window.setTimeout(() => drop(0.5), 350);
+  } catch { /* only for show */ }
+}
 
 export default function ProChameleonClaim() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-  const { addToCollection, setActivePet } = usePet();
+  const { addToCollection, setActivePet, loadWear } = usePet();
   const token = params.get("token") ?? "";
-
-  const sceneRef = useRef<GiftUnboxHandle>(null);
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [label, setLabel] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [petId, setPetId] = useState("chameleon");
-  const [days, setDays] = useState<number | null>(null);
-  const [keptPro, setKeptPro] = useState(false);
-  const [extras, setExtras] = useState<string[]>([]);
+  const scene = useRef<GiftSceneHandle>(null);
   const cookieGap = useCookieGap(); // room for the cookie box, so it never covers the button
-  const [sceneReady, setSceneReady] = useState(false);
-  const pet = getPetById(petId) ?? getPetById("chameleon")!;
-  const name = pet.name.toLowerCase();
 
-  const returnTo = `/pro-chameleon?token=${token}&claim=1`;
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [info, setInfo] = useState<Info | null>(null);
+  const [ready, setReady] = useState(false);
+  const [flowers, setFlowers] = useState(false);
+  const [keptPro, setKeptPro] = useState(false);
+  const [friend, setFriend] = useState<"no" | "busy" | "yes">("no");
+  const [error, setError] = useState("");
+  const party = useRef(false); // they kept it a moment ago: celebrate as soon as the animal is standing there
+
+  const pet = getPetById(info?.pet ?? "chameleon") ?? getPetById("chameleon")!;
+  const name = pet.name.toLowerCase();
+  const back = `/pro-chameleon?token=${token}&claim=1`;
 
   useEffect(() => {
-    if (!token) {
-      setPhase("invalid");
-      setError("No giveaway token provided.");
-      return;
-    }
-    (async () => {
-      const { data, error: rpcError } = await (supabase.rpc as unknown as RpcFn)(
-        "preview_pro_chameleon_link",
-        { _token: token },
-      );
-      const row = data as { ok?: boolean; error?: string; label?: string | null; pet_id?: string; accessories?: string[] | null; days?: number | null } | null;
-      if (rpcError || !row?.ok) {
-        setPhase("invalid");
-        setError(ERROR_COPY[row?.error ?? ""] ?? rpcError?.message ?? "Something went wrong.");
-        return;
-      }
-      setLabel(row.label ?? null);
-      setPetId(row.pet_id ?? "chameleon");
-      setExtras(row.accessories ?? []);
-      setDays(row.days ?? null);
-      setPhase("closed");
-    })();
-  }, [token]);
+    if (authLoading || info) return;
+    if (!token) { setError(WHY.not_found); setPhase("invalid"); return; }
+    let on = true;
+    void rpc("preview_pro_chameleon_link", { _token: token }).then(({ data, error: e }) => {
+      if (!on) return;
+      if (e || !data?.ok) { setError(WHY[data?.error ?? ""] ?? FAILED); setPhase("invalid"); return; }
+      const mine = !!data.mine && params.get("claim") !== "1";
+      setInfo({ pet: data.pet_id ?? "chameleon", extras: data.accessories ?? [], days: data.days ?? null, to: data.to_name ?? null, from: data.from_name ?? null, mine, friends: !!data.friends });
+      if (data.friends) setFriend("yes");
+      setFlowers(mine);
+      setPhase(mine ? "claimed" : "closed");
+    });
+    return () => { on = false; };
+  }, [token, authLoading, info]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const claim = async () => {
+  const cheer = () => { scene.current?.celebrate(); void petals(); };
+
+  const claim = async (standing: boolean) => {
     setPhase("claiming");
     setError("");
-    const { data, error: rpcError } = await (supabase.rpc as unknown as RpcFn)(
-      "claim_pro_chameleon_link",
-      { _token: token },
-    );
-    const result = data as { ok?: boolean; error?: string; kept_longer_pro?: boolean } | null;
-    if (rpcError || !result?.ok) {
-      setPhase("opened");
-      setError(ERROR_COPY[result?.error ?? ""] ?? rpcError?.message ?? "Couldn't claim this gift.");
+    const { data, error: e } = await rpc("claim_pro_chameleon_link", { _token: token });
+    if (e || !data?.ok) {
+      setError(WHY[data?.error ?? ""] ?? FAILED);
+      setPhase(["taken", "inactive", "not_found", "already_claimed"].includes(data?.error) ? "invalid" : standing ? "opened" : "closed");
       return;
     }
-    setKeptPro(!!result.kept_longer_pro);
+    setKeptPro(!!data.kept_longer_pro);
     setPhase("claimed");
     void addToCollection(pet.id);
-    void setActivePet(pet.id); // the pet they just unwrapped is the one that keeps them company
-    try {
-      const confetti = (await import("canvas-confetti")).default;
-      confetti({ particleCount: 160, spread: 90, origin: { y: 0.5 } });
-      window.setTimeout(() => confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } }), 350);
-    } catch {
-      /* decorative */
-    }
+    void setActivePet(pet.id); // the animal they just got keeps them company
+    void loadWear();
+    if (standing) cheer(); else { party.current = true; scene.current?.open(); }
   };
 
-  // Returning from auth with ?claim=1 — finish the claim automatically.
+  // Back from making an account (?claim=1): keep the gift without another tap.
   useEffect(() => {
-    if (authLoading || !user || !token) return;
-    if (params.get("claim") !== "1") return;
-    if (phase === "loading" || phase === "invalid") return;
-    void claim().then(() => {
-      params.delete("claim");
-      setParams(params, { replace: true });
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user, token, phase === "loading"]);
+    if (!user || !info || !ready || phase !== "closed" || params.get("claim") !== "1") return;
+    void claim(false).then(() => setParams((p) => { const n = new URLSearchParams(p); n.delete("claim"); return n; }, { replace: true }));
+  }, [user, info, ready, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Claimed straight after sign-in: open the box, so the pet is there and not a shut present.
-  useEffect(() => {
-    if (phase === "claimed" && sceneReady) sceneRef.current?.open();
-  }, [phase, sceneReady]);
-
-  const open = () => {
-    if (phase !== "closed" || !sceneReady) return; // opening before the pet has loaded shows an empty box
-    setPhase("opening");
-    sceneRef.current?.open?.();
+  const open = () => { if (phase === "closed" && ready) { setPhase("opening"); scene.current?.open(); } };
+  const opened = () => {
+    if (party.current) { party.current = false; cheer(); return; }
+    setPhase((p) => (p === "opening" ? "opened" : p));
   };
+  const addFriend = async () => {
+    setFriend("busy");
+    setError("");
+    const { data, error: e } = await rpc("befriend_gift_sender", { _token: token });
+    if (e || data !== true) { setFriend("no"); setError(FAILED); return; }
+    setFriend("yes");
+  };
+  const start = async () => {
+    const { data } = await supabase.from("profiles").select("onboarded, cef_level").eq("user_id", user?.id ?? "").maybeSingle();
+    navigate((data as any)?.onboarded || (data as any)?.cef_level ? "/discover" : "/onboarding");
+  };
+
+  const to = info?.to ? `for ${info.to}` : "for you", hi = info?.to?.replace(/[^\p{L}\p{N}' -]/gu, "").trim();
+  const pro = proGiftName(info?.days ?? null);
+  const title = phase === "claimed" ? `It’s yours${info?.to ? `, ${info.to}` : ""}` : phase === "opened" || phase === "claiming" ? `A ${name} ${to}` : `A gift ${to}`;
+  const Pro = pro.charAt(0).toUpperCase() + pro.slice(1);
+  const canAdd = phase === "claimed" && !!info?.from && friend !== "yes";
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-6" style={{ paddingBottom: 24 + cookieGap }}>
-      <div className="absolute inset-0 bg-gradient-hero pointer-events-none" />
-
-      <div className="relative z-10 w-full max-w-md text-center">
-        {phase === "loading" && (
-          <div className="flex flex-col items-center gap-3 py-16">
-            <Loader2 className="w-9 h-9 animate-spin text-primary" />
-            <p className="text-muted-foreground">Checking your gift…</p>
+    <div className="fh dk bk gf">
+      <Seo title="A gift for you" description="Somebody sent you a gift on LinguaScript." path="/pro-chameleon" noindex />
+      <main style={{ paddingBottom: cookieGap ? 24 + cookieGap : undefined }}>
+        {phase === "loading" && <p className="gf-s" style={{ margin: "auto" }}>Getting your gift…</p>}
+        {phase === "invalid" && <div style={{ margin: "auto", width: "100%" }}><h1>{error}</h1><div className="gf-do" style={{ marginTop: 28 }}><button className="big" onClick={() => navigate("/")}>Go to LinguaScript</button></div></div>}
+        {info && phase !== "loading" && phase !== "invalid" && <>
+          <h1>{title}</h1>
+          <p className="gf-s">
+            {phase === "closed" || phase === "opening" ? (info.from ? <>from <b>{info.from}</b></> : "")
+              : phase === "claimed" ? (keptPro ? "You keep your own Pro, because it lasts longer." : info.mine ? (info.from ? <>from <b>{info.from}</b></> : "") : `${Pro} is switched on.`)
+              : `With ${pro}. Both are free.`}
+          </p>
+          <div className="gf-box">
+            {(phase === "opened" || phase === "claiming") && <span className="gf-say">Hi{hi ? ` ${hi}` : ""}!</span>}
+            {phase === "claimed" && flowers && info.extras.includes("flowers") && <span className="gf-say" key="f">I brought you flowers.</span>}
+            <button type="button" className="gf-tap" aria-label="Open your gift" disabled={phase !== "closed" || !ready} onClick={open}>
+              <Suspense fallback={<div className="gf-scene" />}>
+                <GiftScene ref={scene} petId={pet.id} extras={info.extras} opened={info.mine} onReady={() => setReady(true)} onOpened={opened} onFlowers={() => setFlowers(true)} />
+              </Suspense>
+            </button>
           </div>
-        )}
-
-        {phase === "invalid" && (
-          <div className="glass-panel-strong p-8 flex flex-col items-center gap-3">
-            <AlertCircle className="w-10 h-10 text-destructive" />
-            <p className="text-foreground">{error}</p>
-            <MagneticButton
-              onClick={() => navigate("/discover")}
-              className="px-6 py-3 rounded-xl font-semibold text-[#08080B]"
-              style={{ backgroundColor: DECK.green }}
-            >
-              Back to LinguaScript
-            </MagneticButton>
+          <div className="gf-do">
+            {error && <p className="bad" role="alert">{error}</p>}
+            {(phase === "closed" || phase === "opening") && <button className="big" disabled={!ready || phase === "opening"} onClick={open}>{ready ? "Open your gift" : "One moment…"}</button>}
+            {(phase === "opened" || phase === "claiming") && (user
+              ? <button className="big" disabled={phase === "claiming"} onClick={() => claim(true)}>{phase === "claiming" ? "One moment…" : `Keep my ${name}`}</button>
+              : <><button className="big" onClick={() => navigate(`/auth?mode=signup&next=${encodeURIComponent(back)}`)}>Keep my {name}</button><p>You make a free account first. You don’t need a card.</p></>)}
+            {phase === "claimed" && <>
+              {friend === "yes" && info.from && <p>You and {info.from} are friends.</p>}
+              {canAdd && <button className="big" disabled={friend === "busy"} onClick={addFriend}>Add {info.from} as a friend</button>}
+              <button className={canAdd ? "pill" : "big"} onClick={start}>Start learning</button></>}
           </div>
-        )}
-
-        {phase !== "loading" && phase !== "invalid" && (
-          <>
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-muted-foreground mb-4">
-              {label ?? "A gift for you"}
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.1] mb-4 text-foreground">
-              The {name} + {proGiftName(days)}.
-              <br />
-              <span style={{ color: DECK.green }}>Both free.</span>
-            </h1>
-
-            <div
-              className="mx-auto mb-6 flex items-center justify-center"
-              role="button"
-              tabIndex={0}
-              onClick={open}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open()}
-              style={{ cursor: phase === "closed" ? "pointer" : "default", width: 300, height: 300 }}
-            >
-              <GiftUnboxScene
-                ref={sceneRef}
-                petGlb={pet.glbFile}
-                accessories={extras.filter((e) => e !== "flowers")}
-                showFlowers={extras.includes("flowers")}
-                calm
-                petYaw={0.5}
-                flatPet={`/pets/thumbs/${pet.id}.webp`}
-                size={300}
-                onReady={() => setSceneReady(true)}
-                onOpenComplete={() => setPhase((p) => (p === "opening" ? "opened" : p))}
-              />
-            </div>
-
-            <AnimatePresence mode="wait">
-              {phase === "closed" && (
-                <motion.div key="cta" exit={{ opacity: 0, y: -8 }}>
-                  <MagneticButton
-                    onClick={open}
-                    disabled={!sceneReady}
-                    className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B] disabled:opacity-60"
-                    style={{ backgroundColor: DECK.green }}
-                  >
-                    {sceneReady ? "Open your gift" : "One second…"}
-                  </MagneticButton>
-                </motion.div>
-              )}
-
-              {(phase === "opened" || phase === "claiming") && (
-                <motion.div
-                  key="claim"
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="space-y-3"
-                >
-                  <p className="text-muted-foreground">
-                    Get Pro <span className="text-foreground font-semibold">and</span> the {name} for free.
-                  </p>
-                  <MagneticButton
-                    onClick={() =>
-                      user
-                        ? claim()
-                        : navigate(`/auth?next=${encodeURIComponent(returnTo)}`)
-                    }
-                    disabled={phase === "claiming"}
-                    className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B] disabled:opacity-60 inline-flex items-center gap-2"
-                    style={{ backgroundColor: DECK.green }}
-                  >
-                    <Crown className="w-5 h-5" />
-                    {phase === "claiming"
-                      ? "Unlocking…"
-                      : user
-                        ? `Claim Pro + my ${name}`
-                        : "Create a free account to claim"}
-                  </MagneticButton>
-                  <p className="text-xs text-muted-foreground">
-                    {days === null ? "Lifetime Pro" : `${proGiftName(days)}, starting when you claim`} · No card required
-                  </p>
-                </motion.div>
-              )}
-
-              {phase === "claimed" && (
-                <motion.div
-                  key="done"
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="space-y-3"
-                >
-                  <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-400">
-                    <Crown className="w-3.5 h-3.5" /> Pro member
-                  </div>
-                  <p className="text-lg font-semibold" style={{ color: DECK.green }}>
-                    {keptPro ? `The ${name} is yours. Your own Pro lasts longer, so you keep it.`
-                      : `The ${name} is yours, with ${proGiftName(days)}.`}
-                  </p>
-                  <MagneticButton
-                    onClick={() => navigate("/discover")}
-                    className="px-8 py-4 rounded-xl font-bold text-lg text-[#08080B]"
-                    style={{ backgroundColor: DECK.green }}
-                  >
-                    Start learning
-                  </MagneticButton>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {error && (
-              <p className="mt-4 text-sm" style={{ color: DECK.red }}>
-                {error}
-              </p>
-            )}
-          </>
-        )}
-      </div>
+        </>}
+      </main>
     </div>
   );
 }

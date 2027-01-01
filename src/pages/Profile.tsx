@@ -26,6 +26,7 @@ import { Seo } from "@/components/Seo";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { helloPicture } from "@/components/pets/PetHello";
 import "./discover.css";
 import "./black.css";
 
@@ -45,7 +46,7 @@ export default function Profile() {
   const [params] = useSearchParams();
   const { setLang } = useT();
   const { learningLanguage } = useLanguage();
-  const { activePet, petCollection } = usePet();
+  const { activePet, petCollection, wear } = usePet();
   const lang = (learningLanguage || "fr").toLowerCase();
 
   const [p, setP] = useState<P>(EMPTY);
@@ -152,7 +153,7 @@ export default function Profile() {
         <section className="cd">
           <div className="who">
             <button className="face" style={{ ["--c" as string]: LEVEL_HEX[colour] }} aria-label="Choose your animal" onClick={() => setGallery(true)}>
-              {isCham ? <img src={`/pets/cham-${colour}.webp`} alt="" width={520} height={254} /> : <img className="sq" src={`/pets/thumbs/${pet.id}.webp`} alt="" />}
+              {wear[pet.id]?.length ? <img src={`${helloPicture(pet.id, colour, wear[pet.id])}-still.webp`} alt="" width={240} height={240} /> : isCham ? <img src={`/pets/cham-${colour}.webp`} alt="" width={520} height={254} /> : <img className="sq" src={`/pets/thumbs/${pet.id}.webp`} alt="" />}
             </button>
             <div><h2>{p.display_name || "Hello"}</h2><p className="sb">Learning <span translate="no">{ownName(lang)}</span></p><p style={{ fontWeight: 900, marginTop: 4 }}>Level {level.toUpperCase()}</p></div>
           </div>

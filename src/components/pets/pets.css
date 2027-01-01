@@ -18,6 +18,7 @@
 .pt-go{display:block;width:100%;min-height:54px;margin-top:14px;border-radius:99px;background:#34C759;color:#09090B!important;font-weight:900!important;font-size:18px!important;box-shadow:0 4px 0 #1E8A3C}
 .pt-go:active{transform:translateY(3px);box-shadow:0 1px 0 #1E8A3C}
 .pt-on{display:block;margin-top:12px;font-weight:900}
+.pt-dress{display:block;width:100%;min-height:48px;margin-top:12px;border-radius:99px;box-shadow:inset 0 0 0 1px #3A3A40;font-weight:900!important}
 .pt-gift{min-height:44px;margin-top:6px;padding:0 12px;color:#C9CDD2!important;font-size:15px!important;text-decoration:underline;text-underline-offset:3px}
 .pt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
 .pt-grid button{position:relative;display:flex;flex-direction:column;align-items:center;background:#18181B;box-shadow:inset 0 0 0 1px #2B2B30;border-radius:22px;padding:10px 6px 12px;line-height:1.2;min-width:0}

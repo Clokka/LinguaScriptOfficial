@@ -14,6 +14,7 @@ interface LinkRow {
   id: string;
   token: string;
   label: string | null;
+  to_name?: string | null;
   pet_id: string;
   days?: number | null;
   accessories?: string[] | null;
@@ -52,6 +53,7 @@ type AnyFrom = {
  */
 export function ChameleonLinks() {
   const [label, setLabel] = useState("");
+  const [toName, setToName] = useState("");
   const [gift, setGift] = useState<PetGift>({ petId: "chameleon", extras: [] });
   const [days, setDays] = useState<number | null>(30);
   const [minting, setMinting] = useState(false);
@@ -85,6 +87,7 @@ export function ChameleonLinks() {
       _pet_id: gift.petId,
       _accessories: gift.extras,
       _days: days,
+      ...(toName.trim() ? { _to_name: toName.trim() } : {}),
     });
     setMinting(false);
     const payload = data as { token?: string; error?: string } | null;
@@ -98,6 +101,7 @@ export function ChameleonLinks() {
     }
     toast({ title: "Giveaway link created" });
     setLabel("");
+    setToName("");
     void load();
   };
 
@@ -137,8 +141,8 @@ export function ChameleonLinks() {
             Pro + pet giveaway links
           </h2>
           <p className="text-xs text-muted-foreground">
-            Anyone with the link can claim it. Each account gets the animal and the Pro time
-            you pick, once.
+            Write a name and it is a gift for one person: their name and yours are on it, and it
+            works once. Leave the name empty and anyone with the link can claim it.
           </p>
         </div>
       </div>
@@ -147,6 +151,13 @@ export function ChameleonLinks() {
       <ProLength days={days} onChange={setDays} />
 
       <div className="flex flex-col sm:flex-row gap-2">
+        <Input
+          placeholder="Who is it for? (e.g. Eleyna)"
+          value={toName}
+          maxLength={40}
+          onChange={(e) => setToName(e.target.value)}
+          className="bg-secondary/50 border-border"
+        />
         <Input
           placeholder="Campaign label (e.g. TikTok launch)"
           value={label}
@@ -174,11 +185,11 @@ export function ChameleonLinks() {
                   <img src={`/pets/thumbs/${l.pet_id}.webp`} alt="" width={40} height={40} className="shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-foreground truncate">
-                      {l.label ?? giftName(l.pet_id, l.accessories)}
+                      {l.to_name ? `For ${l.to_name}` : l.label ?? giftName(l.pet_id, l.accessories)}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
                       {!l.active && <b className="text-destructive">Paused, nobody can open it · </b>}
-                      {[proGiftName(l.days ?? null), l.label && giftName(l.pet_id, l.accessories)].filter(Boolean).join(" · ")}
+                      {[proGiftName(l.days ?? null), (l.to_name || l.label) && giftName(l.pet_id, l.accessories)].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <Button variant="outline" size="sm" className="gap-1" disabled={!l.active} onClick={() => copy(l.token)}>
