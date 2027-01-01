@@ -5,8 +5,16 @@
 // src/lib/mcp/index.ts
 import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.24.0";
 
-// src/lib/mcp/tools/list-saved-words.ts
+// src/lib/mcp/db.ts
 import { createClient } from "npm:@supabase/supabase-js@^2.100.1";
+var env = (key) => globalThis.Deno?.env.get(key) ?? (typeof process !== "undefined" ? process.env[key] : void 0);
+function client(ctx) {
+  const url = env("SUPABASE_URL"), key = env("SUPABASE_PUBLISHABLE_KEY") ?? env("SUPABASE_ANON_KEY");
+  if (!url || !key) throw new Error("server settings missing");
+  return createClient(url, key, { global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+// src/lib/mcp/tools/list-saved-words.ts
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z } from "npm:zod@^4.4.3";
 
@@ -80,12 +88,6 @@ function applySrsReview(current, correct, states = { wasGreen: false, isGreen: f
 }
 
 // src/lib/mcp/tools/list-saved-words.ts
-function client(ctx) {
-  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var list_saved_words_default = defineTool({
   name: "list_saved_words",
   title: "List saved words",
@@ -116,14 +118,7 @@ var list_saved_words_default = defineTool({
 });
 
 // src/lib/mcp/tools/get-progress.ts
-import { createClient as createClient2 } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.24.0";
-function client2(ctx) {
-  return createClient2(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var get_progress_default = defineTool2({
   name: "get_progress",
   title: "Get learning progress",
@@ -133,7 +128,7 @@ var get_progress_default = defineTool2({
   handler: async (_input, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    const sb = client2(ctx);
+    const sb = client(ctx);
     const uid = ctx.getUserId();
     const [{ data: profile }, { data: words }] = await Promise.all([
       // profiles.user_id is the auth user (profiles.id is the row's own id).
@@ -154,15 +149,8 @@ var get_progress_default = defineTool2({
 });
 
 // src/lib/mcp/tools/save-word.ts
-import { createClient as createClient3 } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z2 } from "npm:zod@^4.4.3";
-function client3(ctx) {
-  return createClient3(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var save_word_default = defineTool3({
   name: "save_word",
   title: "Save a flashcard",
@@ -178,7 +166,7 @@ var save_word_default = defineTool3({
   handler: async ({ word, language, translation, context, is_phrase }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    const sb = client3(ctx);
+    const sb = client(ctx);
     const uid = ctx.getUserId();
     const normalized = saveForm(word);
     const { data: existing } = await sb.from("saved_words").select("id").eq("user_id", uid).in("word", [normalized, normalizeToken(normalized)]).eq("language", language).limit(1).maybeSingle();
@@ -211,15 +199,8 @@ var save_word_default = defineTool3({
 });
 
 // src/lib/mcp/tools/list-films.ts
-import { createClient as createClient4 } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z3 } from "npm:zod@^4.4.3";
-function client4(ctx) {
-  return createClient4(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var list_films_default = defineTool4({
   name: "list_films",
   title: "Browse LinguaScript content",
@@ -234,7 +215,7 @@ var list_films_default = defineTool4({
   handler: async ({ language, category, difficulty, limit }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    let q = client4(ctx).from("films").select("id,title,language,category,difficulty,youtube_id,description").order("created_at", { ascending: false }).limit(limit ?? 20);
+    let q = client(ctx).from("films").select("id,title,language,category,difficulty,youtube_id,description").order("created_at", { ascending: false }).limit(limit ?? 20);
     if (language) q = q.eq("language", language);
     if (category) q = q.eq("category", category);
     if (difficulty) q = q.eq("difficulty", difficulty);
@@ -248,15 +229,8 @@ var list_films_default = defineTool4({
 });
 
 // src/lib/mcp/tools/get-frequent-words.ts
-import { createClient as createClient5 } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool as defineTool5 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z4 } from "npm:zod@^4.4.3";
-function client5(ctx) {
-  return createClient5(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var get_frequent_words_default = defineTool5({
   name: "get_frequent_words",
   title: "Next most-frequent words to learn",
@@ -269,7 +243,7 @@ var get_frequent_words_default = defineTool5({
   handler: async ({ language, limit }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    const sb = client5(ctx);
+    const sb = client(ctx);
     const want = limit ?? 10;
     const [{ data: ranked, error }, { data: saved }, { data: me }] = await Promise.all([
       sb.from("word_dictionary").select("lemma,translation,target,rank,pos").eq("language", language).not("rank", "is", null).not("lemma", "is", null).order("rank", { ascending: true }).limit(1e3),
@@ -297,15 +271,8 @@ var get_frequent_words_default = defineTool5({
 });
 
 // src/lib/mcp/tools/get-due-reviews.ts
-import { createClient as createClient6 } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool as defineTool6 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z5 } from "npm:zod@^4.4.3";
-function client6(ctx) {
-  return createClient6(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var get_due_reviews_default = defineTool6({
   name: "get_due_reviews",
   title: "Words to review now",
@@ -318,7 +285,7 @@ var get_due_reviews_default = defineTool6({
   handler: async ({ language, limit }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    let q = client6(ctx).from("saved_words").select("word,translation,lemma,lemma_translation,is_inflected,language,state,context,next_review,interval_days,state_changed_at,green_revealed_at").eq("user_id", ctx.getUserId()).order("created_at", { ascending: false }).limit(2e3);
+    let q = client(ctx).from("saved_words").select("word,translation,lemma,lemma_translation,is_inflected,language,state,context,next_review,interval_days,state_changed_at,green_revealed_at").eq("user_id", ctx.getUserId()).order("created_at", { ascending: false }).limit(2e3);
     if (language) q = q.eq("language", language);
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
@@ -340,15 +307,8 @@ var get_due_reviews_default = defineTool6({
 });
 
 // src/lib/mcp/tools/record-review.ts
-import { createClient as createClient7 } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool as defineTool7 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z6 } from "npm:zod@^4.4.3";
-function client7(ctx) {
-  return createClient7(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var record_review_default = defineTool7({
   name: "record_review",
   title: "Record a review answer",
@@ -362,7 +322,7 @@ var record_review_default = defineTool7({
   handler: async ({ word, language, correct }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    const sb = client7(ctx);
+    const sb = client(ctx);
     const uid = ctx.getUserId();
     const find = (column) => sb.from("saved_words").select("id,state,times_correct,ease_factor,interval_days,review_count").eq("user_id", uid).eq("language", language).ilike(column, word.trim().replace(/[%_\\]/g, "\\$&")).limit(1).maybeSingle();
     let { data: row, error } = await find("word");
@@ -388,13 +348,8 @@ var record_review_default = defineTool7({
 });
 
 // src/lib/mcp/tools/brain.ts
-import { createClient as createClient8 } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool as defineTool8 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z7 } from "npm:zod@^4.4.3";
-var db = (ctx) => createClient8(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-  global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-  auth: { persistSession: false, autoRefreshToken: false }
-});
 var say = (text, isError = false) => ({ content: [{ type: "text", text }], isError });
 var topic = z7.string().min(2).max(30).describe("One or two plain words, e.g. 'goal', 'interests', 'past tense'. The same topic replaces the old line.");
 var getBrain = defineTool8({
@@ -405,7 +360,7 @@ var getBrain = defineTool8({
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_args, ctx) => {
     if (!ctx.isAuthenticated()) return say("Not authenticated", true);
-    const { data, error } = await db(ctx).from("learner_notes").select("topic, note, updated_at").eq("user_id", ctx.getUserId()).order("updated_at", { ascending: false });
+    const { data, error } = await client(ctx).from("learner_notes").select("topic, note, updated_at").eq("user_id", ctx.getUserId()).order("updated_at", { ascending: false });
     if (error) return say(error.message, true);
     return { ...say(data.length ? data.map((n) => `${n.topic}: ${n.note}`).join("\n") : "Nothing remembered yet."), structuredContent: { notes: data } };
   }
@@ -418,7 +373,7 @@ var remember = defineTool8({
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ topic: t, note }, ctx) => {
     if (!ctx.isAuthenticated()) return say("Not authenticated", true);
-    const { error } = await db(ctx).from("learner_notes").upsert({ user_id: ctx.getUserId(), topic: t.trim().toLowerCase(), note: note.trim(), updated_at: (/* @__PURE__ */ new Date()).toISOString() }, { onConflict: "user_id,topic" });
+    const { error } = await client(ctx).from("learner_notes").upsert({ user_id: ctx.getUserId(), topic: t.trim().toLowerCase(), note: note.trim(), updated_at: (/* @__PURE__ */ new Date()).toISOString() }, { onConflict: "user_id,topic" });
     return error ? say(/12 topics/.test(error.message) ? "The brain is full (12 topics). Forget one first." : error.message, true) : say(`Remembered ${t}.`);
   }
 });
@@ -430,13 +385,10 @@ var forget = defineTool8({
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ topic: t }, ctx) => {
     if (!ctx.isAuthenticated()) return say("Not authenticated", true);
-    const { error } = await db(ctx).from("learner_notes").delete().eq("user_id", ctx.getUserId()).eq("topic", t.trim().toLowerCase());
+    const { error } = await client(ctx).from("learner_notes").delete().eq("user_id", ctx.getUserId()).eq("topic", t.trim().toLowerCase());
     return error ? say(error.message, true) : say(`Forgot ${t}.`);
   }
 });
-
-// src/lib/mcp/pro.ts
-import { createClient as createClient9 } from "npm:@supabase/supabase-js@^2.100.1";
 
 // src/lib/proAccess.ts
 function hasActivePro(profile, now = Date.now()) {
@@ -460,15 +412,7 @@ function proOnly(tool) {
       const token = ctx.getToken();
       if (!ctx.isAuthenticated() || !uid || !token) return denied("Sign in to LinguaScript to connect your account.");
       try {
-        const runtime = globalThis;
-        const env = (key2) => runtime.Deno?.env.get(key2) ?? (typeof process !== "undefined" ? process.env[key2] : void 0);
-        const url = env("SUPABASE_URL") ?? "https://wxlvxkeqhdlknthmliql.supabase.co";
-        const key = env("SUPABASE_PUBLISHABLE_KEY") ?? env("SUPABASE_ANON_KEY") ?? "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind4bHZ4a2VxaGRsa250aG1saXFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3MjAwODEsImV4cCI6MjA3ODI5NjA4MX0.PJUPL6IUAAH6MRtb07m_BtyF1NG39-kI9f2Kwp0h3g8";
-        if (!url || !key) return unable("server settings missing");
-        const sb = createClient9(url, key, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false, autoRefreshToken: false }
-        });
+        const sb = client(ctx);
         const { data, error } = await sb.from("profiles").select("is_pro,pro_expires_at").eq("user_id", uid).maybeSingle();
         if (error) return unable(`profile lookup failed: ${error.code ?? "no code"}`, error);
         if (!hasActivePro(data)) return denied("ChatGPT and Claude connections require LinguaScript Pro. Upgrade at linguascript.co.uk/pricing.");

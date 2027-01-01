@@ -1,14 +1,8 @@
-import { createClient } from "@supabase/supabase-js";
-import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
+import { client } from "../db";
+import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { applySrsReview, coerceDeckState, promote } from "../../../../packages/core/src/review";
 
-function client(ctx: ToolContext) {
-  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 // Same rule as a flashcard answer on the website (FlashcardReview): a right
 // answer moves red → orange → green and up the review ladder; a wrong one

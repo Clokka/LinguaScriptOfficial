@@ -1,14 +1,8 @@
-import { createClient } from "@supabase/supabase-js";
-import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
+import { client } from "../db";
+import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { baseMeaning, baseWord, displayState, isReviewDue } from "../../../../packages/core/src/review";
 
-function client(ctx: ToolContext) {
-  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 // What to quiz the learner on right now: green words whose review is due
 // (gold), then words still being learned (red, orange), newest first.
