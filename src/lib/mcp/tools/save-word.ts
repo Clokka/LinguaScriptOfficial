@@ -1,14 +1,8 @@
-import { createClient } from "@supabase/supabase-js";
-import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
+import { client } from "../db";
+import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { normalizeToken, saveForm } from "../../../../packages/core/src/review";
 
-function client(ctx: ToolContext) {
-  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 export default defineTool({
   name: "save_word",

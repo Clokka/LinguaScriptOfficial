@@ -30,3 +30,6 @@ out/
 .wrangler
 .dev.vars*
 supabase/.temp/
+
+# Built by scripts/build-dictionary.py only to load the database
+public/dict/db/

@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { client } from "./db";
 import type { ToolContext, ToolHandlerResult } from "@lovable.dev/mcp-js";
 import { hasActivePro } from "../proAccess";
 
@@ -20,15 +20,7 @@ export function proOnly<T extends { readonly handler: (args: any, ctx: ToolConte
       const token = ctx.getToken();
       if (!ctx.isAuthenticated() || !uid || !token) return denied("Sign in to LinguaScript to connect your account.");
       try {
-        const runtime = globalThis as typeof globalThis & { Deno?: { env: { get: (key: string) => string | undefined } } };
-        const env = (key: string) => runtime.Deno?.env.get(key) ?? (typeof process !== "undefined" ? process.env[key] : undefined);
-        const url = env("SUPABASE_URL") ?? import.meta.env.VITE_SUPABASE_URL;
-        const key = env("SUPABASE_PUBLISHABLE_KEY") ?? env("SUPABASE_ANON_KEY") ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-        if (!url || !key) return unable("server settings missing");
-        const sb = createClient(url, key, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false, autoRefreshToken: false },
-        });
+        const sb = client(ctx);
         const { data, error } = await sb.from("profiles").select("is_pro,pro_expires_at").eq("user_id", uid).maybeSingle();
         if (error) return unable(`profile lookup failed: ${error.code ?? "no code"}`, error);
         if (!hasActivePro(data)) return denied("ChatGPT and Claude connections require LinguaScript Pro. Upgrade at linguascript.co.uk/pricing.");
