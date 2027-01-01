@@ -178,3 +178,11 @@ Black is the main look again. `/discover` has it first; other pages follow once 
 - Pictures, not live 3D: `public/pets/hello/<name>-still.webp` (7 KB) and `<name>.webp` (16 small pictures side by side, about 95 KB, loaded only when tapped).
 - The clip names in the .glb files are `Idle_A`, `Clicked`, `Bounce` and so on. There is no `Idle`: asking for it plays the first clip, `Attack`, on repeat. That was the old bouncing.
 - With "less motion" switched on in the phone, animals only change picture.
+
+## Friends (31 Dec 2026)
+
+- `/friends` has three tabs: Buddy (you and one friend), Group (today's question) and This week. `src/pages/Friends.tsx`, `friends.css`.
+- Nobody types. People tap one of 4 whole answers (`src/lib/friendQuestions.ts`), so a line is never nonsense. Add a language by adding 10 lines there; never change the order.
+- You answer first, then you see what your friends said.
+- Progress shows only for people with "Public account" on. Videos are never shown.
+- One friends_home() call loads the page. The tables can't be read directly.
