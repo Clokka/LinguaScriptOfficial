@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   View,
-  Text,
+  Text, Image,
   TextInput,
   Pressable,
   KeyboardAvoidingView,
@@ -193,7 +193,7 @@ export default function AuthScreen() {
           <Pressable onPress={() => setScreen('welcome')} style={s.back}>
             <Text style={s.backText}>← Back</Text>
           </Pressable>
-          <Text style={s.bigEmoji}>🦎</Text>
+          <Image source={require('../assets/images/icon.png')} style={{ width: 88, height: 88, borderRadius: 22, alignSelf: 'center' }} />
           <Text style={s.pageTitle}>LinguaScript</Text>
           <Text style={s.pageSub}>{isSignUp ? 'Create your account' : 'Sign in to continue'}</Text>
 
@@ -245,7 +245,7 @@ export default function AuthScreen() {
   return (
     <SafeAreaView style={s.root}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.inner}>
-        <Text style={s.bigEmoji}>🦎</Text>
+        <Image source={require('../assets/images/icon.png')} style={{ width: 88, height: 88, borderRadius: 22, alignSelf: 'center' }} />
         <Text style={s.pageTitle}>LinguaScript</Text>
         <Text style={s.pageSub}>Learn through videos you actually love</Text>
 

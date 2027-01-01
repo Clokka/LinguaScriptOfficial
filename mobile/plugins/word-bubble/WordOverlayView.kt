@@ -179,7 +179,7 @@ class WordOverlayView(
 
   // "● ● ● ●  8 words · tap one" at the top.
   private fun drawPill(canvas: Canvas) {
-    val label = if (live) "LIVE · ${coloured.size} word${if (coloured.size == 1) "" else "s"} · tap 🦎 to pause"
+    val label = if (live) "LIVE · ${coloured.size} word${if (coloured.size == 1) "" else "s"} · tap the chameleon to pause"
       else if (coloured.isEmpty()) "Tap any word to translate"
       else "${coloured.size} word${if (coloured.size == 1) "" else "s"} · tap any word"
     pillPaint.textSize = dp(13f)

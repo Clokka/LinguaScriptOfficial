@@ -196,7 +196,7 @@ class SubtitleTapService : Service() {
     val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
     val notification = builder
       .setSmallIcon(applicationInfo.icon)
-      .setContentTitle("🦎 Tap any subtitle word")
+      .setContentTitle("Tap any subtitle word")
       .setContentText(if (capturing) "Reading subtitles on this phone only — nothing is uploaded" else "Play a video with subtitles on")
       .setOngoing(true)
       .addAction(Notification.Action.Builder(null, "Turn off", stop).build())
