@@ -1,11 +1,14 @@
-// Cloudflare Workers hosting for linguascript.co.uk (assets only, no server code).
+// Cloudflare Workers hosting for linguascript.co.uk (static files, plus worker/index.js for the AI link).
 // Build: `npx vite build` → dist/. Deploy: `npx wrangler deploy`.
 // Backend stays on Lovable Cloud (Supabase); the site talks to it from any host.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "linguascriptofficial",
   "compatibility_date": "2026-11-13",
+  "main": "worker/index.js",
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/mcp", "/mcp/", "/oauth/authorize", "/oauth/token", "/oauth/register", "/.well-known/oauth-*", "/.well-known/openid-configuration"],
     "directory": "./dist",
     // Every app route (/teacher, /english/a1, …) gets index.html; React Router takes over.
     "not_found_handling": "single-page-application"

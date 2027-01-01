@@ -6,7 +6,7 @@ import { PageLoading } from "@/components/PageLoading";
 import "@/components/premium/cinema.css";
 import { SubtitleOverlay } from "@/components/SubtitleOverlay";
 import { GapFillChallenge } from "@/components/GapFillChallenge";
-import { loadDeckIndex, normalizeToken, SavedWordLite, DeckState, coerceDeckState, maxState, bestStateForLemma } from "@/lib/vocab";
+import { spaceOut, loadDeckIndex, normalizeToken, SavedWordLite, DeckState, coerceDeckState, maxState, bestStateForLemma } from "@/lib/vocab";
 import { buildExerciseOptions } from "@/lib/linguascripts";
 import { cacheWordImageByWord } from "@/lib/wordImages";
 import { bumpActivity } from "@/lib/activityLog";
@@ -90,9 +90,9 @@ function getYouTubeId(url: string): string | null {
 
 function textToWords(text: string, index: number) {
   // Bare punctuation (e.g. "。" split off a Chinese line) isn't a word to tap.
-  return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).map((w, wi) => ({
+  return spaceOut(text).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).map((w, wi) => ({
     id: `${index}-${wi}`,
-    text: w.replace(/[.,!?;:]/g, ""),
+    text: w.replace(/[.,!?;:…]/g, ""),
     translation: "",
     pronunciation: "",
     ipa: "",

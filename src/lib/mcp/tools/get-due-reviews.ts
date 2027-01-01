@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { displayState, isReviewDue } from "../../../../packages/core/src/review";
+import { baseMeaning, baseWord, displayState, isReviewDue } from "../../../../packages/core/src/review";
 
 function client(ctx: ToolContext) {
   return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
@@ -27,7 +27,7 @@ export default defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     let q = client(ctx)
       .from("saved_words")
-      .select("word,translation,language,state,context,next_review,interval_days,state_changed_at,green_revealed_at")
+      .select("word,translation,lemma,lemma_translation,is_inflected,language,state,context,next_review,interval_days,state_changed_at,green_revealed_at")
       .eq("user_id", ctx.getUserId()!)
       .order("created_at", { ascending: false })
       .limit(2000);
@@ -38,8 +38,8 @@ export default defineTool({
     const due = (data ?? []).filter((w) => isReviewDue(w, now));
     const learning = (data ?? []).filter((w) => w.state === "red" || w.state === "orange");
     const words = [...due, ...learning].slice(0, limit ?? 15).map((w) => ({
-      word: w.word,
-      translation: w.translation,
+      word: baseWord(w),
+      translation: baseMeaning(w),
       language: w.language,
       colour: displayState(w, now),
       context: w.context,

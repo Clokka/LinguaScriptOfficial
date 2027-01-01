@@ -10,10 +10,10 @@ import { WordTabs } from "@/components/WordTabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { coerceDeckState, normalizeToken, type DeckState } from "@/lib/vocab";
+import { baseWord, coerceDeckState, normalizeToken, type DeckState } from "@/lib/vocab";
 import { getGuestWords } from "@/lib/guestWords";
 import { ownName } from "@/lib/chameleonLevel";
-import { SIZES, LEVELS, chooseList, chosenList, hasCommon, levelsOf, listName, listsOf, loadList, meaningOf, saveWords, sendToCards, sourceOf, type ListId, type ListWord } from "@/lib/wordLists";
+import { MEANINGS, SIZES, LEVELS, chooseList, chosenList, hasCommon, levelsOf, listName, listsOf, loadList, meaningOf, saveWords, sendToCards, sourceOf, type ListId, type ListWord } from "@/lib/wordLists";
 import "./discover.css";
 import "./black.css";
 
@@ -42,9 +42,9 @@ export default function WordLists() {
     const m = new Map<string, DeckState>();
     if (!user) getGuestWords().filter((g) => g.language === lang).forEach((g) => m.set(normalizeToken(g.word), "red"));
     else for (let at = 0; ; at += 1000) {
-      const { data, error } = await supabase.from("saved_words").select("word, state").eq("user_id", user.id).eq("language", lang).order("id").range(at, at + 999);
+      const { data, error } = await supabase.from("saved_words").select("word, state, lemma, is_inflected").eq("user_id", user.id).eq("language", lang).order("id").range(at, at + 999);
       if (error) { toast.error("Your own words didn’t load, so the colours may be missing."); break; }
-      (data as { word: string; state: string }[]).forEach((w) => m.set(normalizeToken(w.word), coerceDeckState(w.state)));
+      (data as { word: string; state: string; lemma: string | null; is_inflected: boolean | null }[]).forEach((w) => [w.word, baseWord(w)].forEach((x) => m.set(normalizeToken(x), coerceDeckState(w.state))));
       if (data.length < 1000) break;
     }
     setMine(m);
@@ -122,6 +122,6 @@ export default function WordLists() {
             : <button className="wl-add" aria-label={`Add ${x.w}`} disabled={!mine || !!busy} onClick={() => keep([x], false)}><Plus aria-hidden /></button>}</li>; })}</ul>
         : <div className="cd"><h2>Nothing here</h2><p className="sb">Try another word.</p></div>}
       {list.length > shown && <button className="big wh" onClick={() => setShown((n) => n + PAGE)}>Show more</button>}
-      <p className="sb wl-src">List: {sourceOf(lang, see)}</p></>}
+      <p className="sb wl-src">List: {sourceOf(lang, see)}. Meanings: {MEANINGS}</p></>}
   </>);
 }

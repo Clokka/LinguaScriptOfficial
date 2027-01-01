@@ -1,5 +1,6 @@
 // The word lists on /lists: by level (real published CEFR lists) and the most used words.
-// Made by scripts/build-word-lists.py from Rowan's sheet. Never invent a word or a level here.
+// Made by scripts/build-dictionary.py: levels from Rowan's sheet, meanings from Wiktionary, base forms only.
+// Never invent a word or a level here.
 // LICENCE: the Français, Español and Italiano level lists are for non-commercial use only. Swap them or buy a
 // licence before LinguaScript charges anyone.
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +8,7 @@ import { topWords } from "@/lib/filmCoverage";
 import { saveGuestWord } from "@/lib/guestWords";
 import { getLanguageLabel } from "@/lib/languages";
 import { isPlaceholderMeaning, translateWord } from "@/lib/browserTranslate";
+import { PACKS, instantMeaning, loadPack } from "@/lib/instantDict";
 import { normalizeToken } from "@/lib/vocab";
 
 export interface ListWord { n: number; w: string; m: string }
@@ -18,7 +20,7 @@ const path = (lang: string, id: ListId) => `../data/lists/${lang}-${id}.json`;
 const COMMON = ["fr", "en", "es", "it", "de", "pt", "ja", "zh"];
 
 /** How many words each level has, so the first page doesn't load them all. Printed by the build script. */
-export const SIZES: Record<string, number[]> = { fr: [1195, 647, 1641, 4785, 2983, 2122], en: [1063, 1240, 2138, 2415, 912, 875], es: [1789, 1905, 1398, 806, 580, 0], it: [962, 997, 971, 1011, 960, 130] };
+export const SIZES: Record<string, number[]> = { fr: [1186, 644, 1624, 4657, 2622, 1862], es: [1759, 1863, 1344, 784, 564, 0], it: [954, 988, 963, 999, 954, 128], en: [1044, 1230, 2125, 2381, 898, 866] };
 export const levelsOf = (lang: string) => LEVELS.filter((l) => path(lang, l) in files);
 export const hasCommon = (lang: string) => COMMON.includes(lang);
 export const listsOf = (lang: string): ListId[] => [...(hasCommon(lang) ? ["common" as const] : []), ...levelsOf(lang)];
@@ -33,6 +35,9 @@ export const sourceOf = (lang: string, id: ListId) => SOURCES[`${lang}-${id === 
 
 // Film words include swearing. The list people learn from doesn't.
 const RUDE = new Set("putain merde connard salope pute fuck fucking shit bullshit bitch dick asshole ass whore bastard sex crap puta puto mierda joder coño cabrón polla cazzo merda puttana stronzo troia culo scheiße scheisse fick ficken hure arsch arschloch foder caralho porra".split(" "));
+
+/** Where the meanings come from, shown under every list. */
+export const MEANINGS = "Wiktionary, CC BY-SA 4.0";
 
 export async function loadList(lang: string, id: ListId): Promise<ListWord[]> {
   const load = files[path(lang, id)];
@@ -51,7 +56,7 @@ export const chooseList = (lang: string, id: ListId) => { try { localStorage.set
 
 let native: { user: string; lang: string } | null = null;
 async function nativeOf(user: string | undefined) {
-  if (!user) return "en";
+  if (!user) return (navigator.language || "en").slice(0, 2).toLowerCase();
   if (native?.user === user) return native.lang;
   const { data } = await supabase.from("profiles").select("native_language").eq("user_id", user).maybeSingle();
   native = { user, lang: data?.native_language || "en" };
@@ -62,6 +67,8 @@ export async function meaningOf(x: ListWord, lang: string, user?: string): Promi
   const to = await nativeOf(user);
   if (x.m && to === "en") return x.m; // the lists are in English
   if (to === lang) return x.m;
+  const at = `${lang}-${to}`;
+  if (PACKS.has(at)) { await loadPack(lang, to); const m = instantMeaning(x.w, lang, to); if (m) return m; }
   try {
     const t = await Promise.race([
       translateWord((body) => supabase.functions.invoke("translate-word", { body }), x.w, "", lang, to, { from: getLanguageLabel(lang), to: getLanguageLabel(to) }),

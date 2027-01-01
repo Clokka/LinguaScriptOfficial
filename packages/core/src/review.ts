@@ -48,6 +48,29 @@ export function normalizeToken(raw: string): string {
     .trim();
 }
 
+/**
+ * How a tapped word is SAVED: small letters, straight apostrophes kept ("l'épuisement", "on s'en fout"), and a
+ * space where punctuation glued two words ("rainter,j'arrive"). Matching still uses normalizeToken, which gives
+ * the same key with or without the apostrophe. The extension has a copy (background.js saveForm).
+ */
+export function saveForm(raw: string): string {
+  return spaceOut(String(raw || ""))
+    .toLowerCase()
+    .replace(/[’‘`´]/g, "'")
+    .replace(/[.,!?;:"«»()\[\]…，。、！？；：「」『』（）《》〈〉“”¿¡]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "")
+    .trim();
+}
+/** "rainter,j'arrive" → "rainter, j'arrive": a space after punctuation that sits between two letters. */
+export const spaceOut = (text: string) => text.replace(/(\p{L})([,;!?…]+)(?=\p{L})/gu, "$1$2 ");
+
+interface BaseFields { word: string; translation?: string | null; lemma?: string | null; lemma_translation?: string | null; is_inflected?: boolean | null }
+/** The word to show and learn: the base form ("habiter" for "habite") when the dictionary knows it. */
+export const baseWord = (c: BaseFields) => (c.is_inflected && c.lemma) || c.word;
+export const baseMeaning = (c: BaseFields) => (c.is_inflected && c.lemma && c.lemma_translation) || c.translation || "";
+
 const STATE_RANK: Record<DeckState, number> = { red: 0, orange: 1, green: 2 };
 
 /** The higher of two states, forward-only style — never demotes. */

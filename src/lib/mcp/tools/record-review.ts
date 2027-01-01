@@ -29,14 +29,16 @@ export default defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const sb = client(ctx);
     const uid = ctx.getUserId()!;
-    const { data: row, error } = await sb
+    const find = (column: "word" | "lemma") => sb
       .from("saved_words")
       .select("id,state,times_correct,ease_factor,interval_days,review_count")
       .eq("user_id", uid)
       .eq("language", language)
-      .ilike("word", word.trim().replace(/[%_\\]/g, "\\$&"))
+      .ilike(column, word.trim().replace(/[%_\\]/g, "\\$&"))
       .limit(1)
       .maybeSingle();
+    let { data: row, error } = await find("word");
+    if (!row && !error) ({ data: row, error } = await find("lemma")); // listed by its base form
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!row) return { content: [{ type: "text", text: `"${word}" isn't in the flashcards yet — use save_word first.` }], isError: true };
 

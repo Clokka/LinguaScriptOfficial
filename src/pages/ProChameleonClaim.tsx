@@ -113,9 +113,10 @@ export default function ProChameleonClaim() {
     navigate((data as any)?.onboarded || (data as any)?.cef_level ? "/discover" : "/onboarding");
   };
 
-  const to = info?.to ? `for ${info.to}` : "for you", hi = info?.to?.replace(/[^\p{L}\p{N}' -]/gu, "").trim();
+  // Rowan, 1 Jan 2027: the page never says whose gift it is, only who it is from.
+  const to = "for you";
   const pro = proGiftName(info?.days ?? null);
-  const title = phase === "claimed" ? `It’s yours${info?.to ? `, ${info.to}` : ""}` : phase === "opened" || phase === "claiming" ? `A ${name} ${to}` : `A gift ${to}`;
+  const title = phase === "claimed" ? "It’s yours" : phase === "opened" || phase === "claiming" ? `A ${name} ${to}` : `A gift ${to}`;
   const Pro = pro.charAt(0).toUpperCase() + pro.slice(1);
   const canAdd = phase === "claimed" && !!info?.from && friend !== "yes";
 
@@ -133,7 +134,7 @@ export default function ProChameleonClaim() {
               : `With ${pro}. Both are free.`}
           </p>
           <div className="gf-box">
-            {(phase === "opened" || phase === "claiming") && <span className="gf-say">Hi{hi ? ` ${hi}` : ""}!</span>}
+            {(phase === "opened" || phase === "claiming") && <span className="gf-say">Hi!</span>}
             {phase === "claimed" && flowers && info.extras.includes("flowers") && <span className="gf-say" key="f">I brought you flowers.</span>}
             <button type="button" className="gf-tap" aria-label="Open your gift" disabled={phase !== "closed" || !ready} onClick={open}>
               <Suspense fallback={<div className="gf-scene" />}>

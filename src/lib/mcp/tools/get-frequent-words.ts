@@ -26,10 +26,11 @@ export default defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const sb = client(ctx);
     const want = limit ?? 10;
-    const [{ data: vocab, error }, { data: saved }] = await Promise.all([
-      sb.from("core_vocabulary").select("word,lemma,translation,rank,pos,cefr_level,example_en")
-        .eq("language", language).order("rank", { ascending: true }).limit(1000),
+    const [{ data: ranked, error }, { data: saved }, { data: me }] = await Promise.all([
+      sb.from("word_dictionary").select("lemma,translation,target,rank,pos")
+        .eq("language", language).not("rank", "is", null).not("lemma", "is", null).order("rank", { ascending: true }).limit(1000),
       sb.from("saved_words").select("word,lemma").eq("user_id", ctx.getUserId()!).eq("language", language).limit(10000),
+      sb.from("profiles").select("native_language").eq("user_id", ctx.getUserId()!).maybeSingle(),
     ]);
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     const known = new Set<string>();
@@ -37,9 +38,14 @@ export default defineTool({
       if (w.word) known.add(String(w.word).toLowerCase());
       if (w.lemma) known.add(String(w.lemma).toLowerCase());
     }
-    const words = (vocab ?? [])
-      .filter((v) => !known.has(String(v.word).toLowerCase()) && !known.has(String(v.lemma).toLowerCase()))
-      .slice(0, want);
+    // One row per word, with the meaning in the learner's own language when the dictionary has it.
+    const native = me?.native_language || "en", best = new Map<string, { word: string; translation: string; rank: number; pos: string | null }>();
+    for (const v of ranked ?? []) {
+      const k = String(v.lemma).toLowerCase();
+      if (known.has(k) || (best.has(k) && v.target !== native)) continue;
+      best.set(k, { word: v.lemma, translation: v.target === native || v.target === "en" ? v.translation : "", rank: v.rank, pos: v.pos });
+    }
+    const words = [...best.values()].sort((a, b) => a.rank - b.rank).slice(0, want);
     return {
       content: [{ type: "text", text: JSON.stringify(words, null, 2) }],
       structuredContent: { words, count: words.length },

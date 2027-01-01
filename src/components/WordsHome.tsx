@@ -11,7 +11,7 @@ import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
 import { ScanPageButton } from "@/components/ScanPageButton";
 import { Seo } from "@/components/Seo";
 import { STORE_LINKS } from "@/components/landing/StoreBadges";
-import { isReviewDue, normalizeToken } from "@/lib/vocab";
+import { baseWord, isReviewDue, normalizeToken } from "@/lib/vocab";
 import { dateInDays } from "@linguascript/core/review";
 import { topWords, type TopWord } from "@/lib/filmCoverage";
 import { chosenList, listName, loadList, saveWords, type ListWord } from "@/lib/wordLists";
@@ -64,9 +64,9 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
   const review = useMemo(() => cards.filter((c) => (c.state === "green" ? isReviewDue(c) : c.state === "orange" && (c.next_review ?? "") <= today)), [cards, today]);
   const fresh = useMemo(() => cards.filter((c) => (c.state ?? "red") === "red").slice(0, Math.max(1, goal || 5)), [cards, goal]);
   const queue = [...review.slice(0, 20), ...fresh];
-  const have = useMemo(() => new Set(cards.map((c) => normalizeToken(c.word))), [cards]);
+  const have = useMemo(() => new Set(cards.flatMap((c) => [normalizeToken(c.word), normalizeToken(baseWord(c))])), [cards]);
   const nextCommon = useMemo(() => from.filter((w) => !have.has(normalizeToken(w.w))).slice(0, Math.max(3, Math.min(goal || 5, 10))), [from, have, goal]);
-  const chips = (queue.length ? [...fresh, ...review].map((c) => c.word) : nextCommon.map((w) => w.w)).filter((w) => w.length < 18).slice(0, 3);
+  const chips = (queue.length ? [...fresh, ...review].map((c) => baseWord(c)) : nextCommon.map((w) => w.w)).filter((w) => w.length < 18).slice(0, 3);
 
   const addCommon = async () => {
     setAdding(true);

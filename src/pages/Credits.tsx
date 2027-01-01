@@ -37,7 +37,7 @@ export default function Credits() {
             <a className="underline" href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noopener noreferrer">FrequencyWords</a>{" "}
             by Hermit Dave (OpenSubtitles 2018), licensed{" "}
             <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.
-            Our word pack built from it (<a className="underline" href="/dict/fr-en.v1.json">fr-en.v1.json</a>) is shared under the same licence.
+            Our word pack built from it (<a className="underline" href="/dict/fr-en.v2.json">fr-en.v2.json</a>) is shared under the same licence.
           </p>
         </section>
 

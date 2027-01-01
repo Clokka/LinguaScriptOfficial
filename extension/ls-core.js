@@ -96,7 +96,9 @@
       return { parts: out, joiner: '' };
     }
     // "ahí?-¿Quién?": two speakers' lines glued by a dialogue dash → two words.
-    const spaced = text.replace(/([?!.…,])([-‐–—])(?=\S)/g, '$1 $2');
+    const spaced = text.replace(/([?!.…,])([-‐–—])(?=\S)/g, '$1 $2')
+      // "rainter,j'arrive": a comma with no space after it joined two words.
+      .replace(/(\p{L})([,;!?…]+)(?=\p{L})/gu, '$1$2 ');
     return { parts: spaced.split(/\s+/).filter(Boolean).map((t) => ({ text: t, word: true })), joiner: ' ' };
   }
 

@@ -12,6 +12,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { getGuestWords } from "@/lib/guestWords";
 import { track } from "@/lib/analytics";
+import { baseMeaning, baseWord } from "@/lib/vocab";
 import { toAnkiCsv, toQuizletText, type ExportWord } from "@linguascript/core/export";
 
 type Filter = "all" | "red" | "orange" | "green";
@@ -26,13 +27,14 @@ async function loadWords(user: User | null, language: string, filter: Filter): P
   const rows: ExportWord[] = [];
   for (let from = 0; ; from += 1000) {
     let q = supabase.from("saved_words")
-      .select("id, word, translation, language, context, context_translation, state, next_review, interval_days, state_changed_at, green_revealed_at")
+      .select("id, word, translation, language, context, lemma, lemma_translation, is_inflected, state, next_review, interval_days, state_changed_at, green_revealed_at")
       .eq("user_id", user.id).eq("language", language)
       .order("created_at", { ascending: false }).range(from, from + 999);
     if (filter !== "all") q = q.eq("state", filter);
     const { data, error } = await q;
     if (error) throw error;
-    rows.push(...((data as ExportWord[]) || []));
+    // The base form goes out ("habiter", not "habite"), the same as the cards show.
+    rows.push(...((data as (ExportWord & { lemma: string | null; lemma_translation: string | null; is_inflected: boolean | null })[]) || []).map((w) => ({ ...w, word: baseWord(w), translation: baseMeaning(w) })));
     if (!data || data.length < 1000) break;
   }
   return rows;
@@ -67,7 +69,8 @@ export function ExportWordsMenu({ user, language, filter, className = "gap-2 rou
         });
       }
       track("words_exported", { to, count: words.length, filter, language });
-    } catch {
+    } catch (e) {
+      console.error("[export]", e);
       toast.error("Couldn't export your words. Please try again.");
     } finally { setBusy(false); }
   };
