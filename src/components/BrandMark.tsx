@@ -36,7 +36,7 @@ export function BrandMark({ variant = "lockup", size = 40, className }: BrandMar
           className="font-extrabold leading-none text-foreground"
           style={{ fontSize: Math.round(size * 0.55) }}
         >
-          lingua<span className="text-brand-green">script</span>
+          Lingua<span className="text-brand-green">Script</span>
         </span>
       )}
     </span>

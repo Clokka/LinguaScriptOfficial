@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, BackHandler, Platform, AppState } from 'react-native';
+import { View, Image, StyleSheet, BackHandler, Platform, AppState } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
@@ -69,6 +69,9 @@ function siteUrlFromLink(url: string | null): string | null {
   if (open) return `${APP_URL}/${open[1]}`;
   return url.startsWith(APP_URL) ? url : null;
 }
+
+// The logo: green chameleon on the left, white Lingua, green Script. Never an emoji.
+const LOGO = require('../assets/images/logo-lockup.png');
 
 // "Select text → LinguaScript" (plugins/withProcessText.js) queues words here;
 // the site saves them (src/components/AppInbox.tsx). ls-config.json tells the
@@ -255,7 +258,7 @@ export default function AppScreen() {
   }, [goTo]);
 
   if (!startUrl) {
-    return <View style={styles.loading}><Text style={styles.brand}>🦎 LinguaScript</Text></View>;
+    return <View style={styles.loading}><Image source={LOGO} style={styles.brand} accessibilityLabel="LinguaScript" /></View>;
   }
 
   return (
@@ -340,7 +343,7 @@ export default function AppScreen() {
           } catch (_) {}
         }}
         renderLoading={() => (
-          <View style={styles.loading}><Text style={styles.brand}>🦎 LinguaScript</Text></View>
+          <View style={styles.loading}><Image source={LOGO} style={styles.brand} accessibilityLabel="LinguaScript" /></View>
         )}
         startInLoadingState
         // User agent hint so the site knows it's inside the app, which version, and which
@@ -355,5 +358,5 @@ const styles = StyleSheet.create({
   root:    { flex: 1, backgroundColor: '#0b1215' },
   webview: { flex: 1, backgroundColor: '#0b1215' },
   loading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0b1215' },
-  brand: { color: '#34C759', fontSize: 26, fontWeight: '600' },
+  brand: { width: 260, height: 36, resizeMode: 'contain' },
 });
