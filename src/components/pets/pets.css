@@ -10,6 +10,8 @@
 .pt-top>button:first-child{display:block;margin:0 auto;border-radius:24px}
 .pt-hello{display:block;width:172px;height:172px;overflow:hidden}
 .pt-hello img{display:block;width:172px;height:172px;max-width:none}
+.pt-hello{position:relative}
+.pt-hello .pt-side{position:absolute;left:0;bottom:4px;width:auto!important;height:46%!important;z-index:1}
 .pt-hello .mv16{width:2752px;animation:pt-hello .9s steps(16) 1}
 @keyframes pt-hello{to{transform:translateX(-100%)}}
 .pt-top .no img,.pt-grid .no img{filter:brightness(.34)}

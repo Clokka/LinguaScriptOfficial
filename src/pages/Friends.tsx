@@ -18,6 +18,8 @@ import { PageLoading } from "@/components/PageLoading";
 import { PetHello, helloPicture } from "@/components/pets/PetHello";
 import "@/components/pets/pets.css";
 import { Seo } from "@/components/Seo";
+import { GiftScreen, waitingGift, type GiftPerson, type GiftsHome, type GiftView } from "@/components/friends/Gifts";
+import { giftItem } from "@/lib/giftLines";
 import "./discover.css";
 import "./black.css";
 import "./friends.css";
@@ -76,6 +78,9 @@ export default function Friends() {
   const [buddyId, setBuddyId] = useState(() => { try { return localStorage.getItem(BUDDY) || ""; } catch { return ""; } });
   const [askN, setAskN] = useState(() => Math.floor(Math.random() * QUESTIONS));
   const [hello, setHello] = useState<Record<string, number>>({});
+  const [gifts, setGifts] = useState<GiftsHome | null>(null);
+  const [gift, setGift] = useState<GiftView | null>(null);
+  const [hideWelcome, setHideWelcome] = useState(false);
   const [busy, setBusy] = useState(false);
   const [box, setBox] = useState({ find: "", code: "", mine: "" });
 
@@ -84,17 +89,19 @@ export default function Friends() {
   const load = useCallback(async () => {
     if (!user) return;
     const words = await fiveToday(lang);
-    const [h, saved, me, worn] = await Promise.all([
+    const [h, saved, me, worn, given] = await Promise.all([
       rpc("friends_home", { _language: lang, _words: words.map((w) => w.w) }),
       words.length ? supabase.from("saved_words").select("word, state").eq("user_id", user.id).eq("language", lang).in("word", words.map((w) => w.w)) : Promise.resolve({ data: [] }),
       supabase.from("profiles").select("friend_code, username").eq("user_id", user.id).maybeSingle(),
       rpc("friends_wear"),
+      rpc("gifts_home"),
     ]);
     setFive(words);
     setColours(Object.fromEntries(((saved.data ?? []) as { word: string; state: string | null }[]).map((w) => [normalizeToken(w.word), w.state ?? "red"])));
     const p = me.data as { friend_code: string | null; username: string | null } | null;
     setCode(p?.friend_code ?? "");
     setUsername(p?.username ?? "");
+    setGifts(given.error ? null : given.data as GiftsHome);
     setFailed(!!h.error);
     if (h.error) return;
     const now = h.data as Home, clothes = (worn.data ?? []) as { user_id: string; pet_id: string; wear: string[] }[];
@@ -185,6 +192,9 @@ export default function Friends() {
   );
   const add = { unknown_user: "We couldn’t find that name.", unknown_code: "No one has that code.", cannot_friend_self: "That’s you.", taken: "Someone has that name already.", invalid: "Use 3 to 24 letters, numbers or _." };
 
+  const person = (id: string): GiftPerson | undefined => { const x = who(id); return x && { id: x.id, name: x.self ? "You" : x.name, pet: x.pet, tone: tone(x), wear: x.wear }; };
+  if (gift && gifts && me) return shell(<GiftScreen key={JSON.stringify(gift)} view={gift} gifts={gifts} me={person(me.id)!} who={person} lang={lang} rpc={rpc} reload={load} onLearn={doMine}
+    onView={(v) => { if (!v && gift.see === "give" && gifts.welcome.includes(gift.to)) setHideWelcome(true); setGift(v); window.scrollTo(0, 0); }} />);
   if (screen === "friends") return shell(<>{top("My friends")}
     <div className="cd fr-list">{friends.map((p) => <div key={p.id}><button className="fr-in" onClick={() => choose(p.id)} aria-label={`Make ${p.name} your buddy`}><Face p={p} /><span><b>{p.name}</b><small>{p.id === buddy?.id ? "Your buddy" : ownName(p.language || "en")}</small></span></button><button className="pill" onClick={() => remove(p)}>Remove</button></div>)}
       {!friends.length && <p className="sb">Nobody here yet.</p>}</div>
@@ -209,6 +219,8 @@ export default function Friends() {
   const q = questionOn(home.today), ql = askLang(lang), today = home.answers.filter((a) => a.day === home.today), mine = today.find((a) => a.user === me?.id);
   const quiet = friends.filter((p) => !today.some((a) => a.user === p.id)), canNudge = quiet.filter((p) => !home.nudged.includes(p.id));
 
+  const saved = waitingGift(), ready = gifts && saved && who(saved.to) && !gifts.sentToday.includes(saved.to) ? saved : null, newFriend = gifts?.welcome.map(who).find(Boolean);
+
   const noFriends = <section className="cd" style={{ textAlign: "center" }}>
     <div className="fr-two one"><PetHello petId={me?.pet ?? "chameleon"} tone={tone(me)} wear={me?.wear} hello={hello.me ?? 0} /></div>
     <h2>Learn with a friend</h2><p className="sb">You get the same 5 words, and you see the days you both came.</p>
@@ -219,6 +231,7 @@ export default function Friends() {
     const both = (me.days ?? []).filter((d) => buddy.days?.includes(d)), same = buddy.language === lang;
     const toMe = home.asks.find((a) => a.to === me.id && a.from === buddy.id && a.answer === null);
     const fromMe = home.asks.find((a) => a.from === me.id && a.to === buddy.id);
+    const lendable = ["trucker_hat", "sneakers"].find((i) => buddy.wear?.includes(i) && !me.wear?.includes(i) && !gifts?.asked.some((a) => a.to === buddy.id && a.item === i));
     const iDid = (me.five ?? 0) >= five.length && five.length > 0;
     const l = askLang(buddy.language || lang), n = askN % QUESTIONS;
     return <>
@@ -231,6 +244,9 @@ export default function Friends() {
         {buddy.open ? <><p className="sb" style={{ textAlign: "center" }}>{both.length} of 7 days together this week</p>
           <div className="fr-days">{DAYS.map((d, i) => <span key={d}><i className={both.includes(i + 1) ? "y" : ""} /><em aria-label={`${d}${both.includes(i + 1) ? ", together" : ""}`}>{d[0]}</em></span>)}</div></>
           : <p className="sb" style={{ textAlign: "center" }}>{buddy.name} keeps their progress private.</p>}
+        {gifts && <div className="gi-row">
+          {!gifts.sentToday.includes(buddy.id) && <button className="pill" onClick={() => setGift({ see: "give", to: buddy.id, back: false })}>Give a gift</button>}
+          {lendable && <button className="pill" onClick={() => setGift({ see: "borrow", to: buddy.id, item: lendable })}>Borrow the {giftItem(lendable).name.toLowerCase()}</button>}</div>}
       </section>
       {toMe && <section className="cd hot"><p className="sb">{buddy.name} asks you</p><div className="bb" style={{ marginTop: 8 }}><Line lang={ql} text={question(toMe.question, ql).ask} english={question(toMe.question, "en").ask} /></div>
         <Pick q={toMe.question} lang={lang} busy={busy} onPick={(i) => act("friend_ask_answer", { _id: toMe.id, _answer: i, _language: ql }, `Sent to ${buddy.name}.`)} /></section>}
@@ -272,6 +288,9 @@ export default function Friends() {
   return shell(<>
     <div className="hd"><h1>Friends</h1><FilmTopLinks /><button className="pill" translate="no" onClick={() => navigate("/profile")}>{ownName(lang)}</button></div>
     <div className="fr-tabs" role="tablist">{TABS.map(([t, name]) => <button key={t} role="tab" aria-selected={t === tab} onClick={() => setTab(t)}>{name}</button>)}</div>
+    {gifts?.inbox.filter((g) => who(g.from)).slice(0, 2).map((g) => <button key={g.id} className="cd fr-note" onClick={() => setGift({ see: "open", id: g.id })}><b>{who(g.from)!.name} {g.kind === "gift" ? "sent you a gift" : "asks you a favour"}</b><span>{g.kind === "gift" ? "Open" : "See"}</span></button>)}
+    {ready ? <button className="cd fr-note" onClick={() => setGift({ see: "give", to: ready.to, back: ready.back })}><b>{gifts!.words >= 5 ? `Your gift for ${who(ready.to)!.name} is wrapped` : `Your gift for ${who(ready.to)!.name} needs ${5 - gifts!.words} more ${gifts!.words === 4 ? "word" : "words"}`}</b><span>{gifts!.words >= 5 ? "Send" : "See"}</span></button>
+      : newFriend && !hideWelcome && <button className="cd fr-note" onClick={() => setGift({ see: "give", to: newFriend.id, back: false })}><b>{newFriend.name} is here. Give a welcome gift?</b><span>Choose</span></button>}
     {home.requests.length > 0 && <button className="cd fr-note" onClick={() => setScreen("requests")}><b>{home.requests.length === 1 ? `${home.requests[0].name} wants to learn with you` : `${home.requests.length} people want to learn with you`}</b><span>See</span></button>}
     {nudgers.length > 0 && !mine && <button className="cd fr-note" onClick={() => setTab("group")}><b>{nudgers[0].name} is waiting for your answer</b><span>Answer</span></button>}
     {friends.length > 0 && me && !me.public && <button className="cd fr-note" onClick={showProgress}><b>Friends can’t see your progress yet</b><span>Show it</span></button>}

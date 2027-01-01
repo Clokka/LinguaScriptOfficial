@@ -82,12 +82,11 @@ export function ChameleonLinks() {
 
   const mint = async () => {
     setMinting(true);
-    const { data, error } = await (supabase.rpc as unknown as RpcFn)("create_pro_chameleon_link", {
-      _label: label.trim() || null,
+    const { data, error } = await (supabase.rpc as unknown as RpcFn)(toName.trim() ? "create_named_gift_link" : "create_pro_chameleon_link", {
+      ...(toName.trim() ? { _to_name: toName.trim() } : { _label: label.trim() || null }),
       _pet_id: gift.petId,
       _accessories: gift.extras,
       _days: days,
-      ...(toName.trim() ? { _to_name: toName.trim() } : {}),
     });
     setMinting(false);
     const payload = data as { token?: string; error?: string } | null;
