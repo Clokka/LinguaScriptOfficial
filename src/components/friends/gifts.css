@@ -4,7 +4,10 @@
 .fr .gi>h1{font-size:34px;font-weight:900;line-height:1.1;text-wrap:balance;overflow-wrap:anywhere}
 .fr .gi-pair{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:26px 0 22px}
 .fr .gi-pair .flip{transform:scaleX(-1)}
-.fr .gi-box{width:104px;height:auto;margin-bottom:8px}
+.fr .gi-tap{position:relative;display:block;width:100%;background:none;cursor:pointer;margin:14px 0 18px}.fr .gi-tap:disabled{cursor:default;opacity:1}
+.fr .gf-scene{width:min(320px,100%);aspect-ratio:1;margin:0 auto}.fr .gf-scene img{display:block;width:62%;margin:22% auto 0}
+.fr .gi-brought{position:absolute;right:calc(50% - 150px);bottom:16%;width:84px;animation:gi-up .5s cubic-bezier(.34,1.56,.64,1)}.fr .gi-brought .gi-pic{height:84px}
+@keyframes gi-up{from{transform:scale(0)}}@media(prefers-reduced-motion:reduce){.fr .gi-brought{animation:none}}
 .fr .gi .pt-hello,.fr .gi .pt-hello img:not(.pt-side){width:160px;height:160px}.fr .gi .pt-hello .mv16{width:2560px!important}
 .fr .gi-say{text-align:left;border-radius:20px 20px 20px 6px;padding:14px 18px}.fr .gi-say b{font-size:21px}
 .fr .gi .gi-ask{margin:18px 0 14px;font-size:17px}

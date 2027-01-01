@@ -7,6 +7,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import gsap from "gsap";
 import { attachAccessories } from "@/lib/petAccessoryLoader";
 import { getPetById } from "@/lib/pets";
+import { paintChameleon } from "@/lib/chameleonSkin";
+import type { LevelColour } from "@/lib/chameleonLevel";
 
 export interface GiftSceneHandle {
   /** The present opens and the animal walks in. */
@@ -18,6 +20,8 @@ export interface GiftSceneHandle {
 interface Props {
   petId: string;
   extras: string[];
+  /** The chameleon's colour is its owner's level. Leave it out for the green brand chameleon. */
+  tone?: LevelColour;
   /** Skip the present: the animal is already here. */
   opened?: boolean;
   onReady?: () => void;
@@ -40,7 +44,7 @@ function stand(model: THREE.Object3D, height: number) {
   return new THREE.Group().add(model);
 }
 
-const GiftScene = forwardRef<GiftSceneHandle, Props>(({ petId, extras, opened = false, onReady, onOpened, onFlowers }, ref) => {
+const GiftScene = forwardRef<GiftSceneHandle, Props>(({ petId, extras, tone = "green", opened = false, onReady, onOpened, onFlowers }, ref) => {
   const host = useRef<HTMLDivElement>(null);
   const moves = useRef<GiftSceneHandle>({ open: () => {}, celebrate: () => {} });
   const call = useRef({ onReady, onOpened, onFlowers });
@@ -95,6 +99,7 @@ const GiftScene = forwardRef<GiftSceneHandle, Props>(({ petId, extras, opened = 
       ]);
       if (gone) return;
       const body = stand(animal.scene, 0.85);
+      paintChameleon(animal.scene, tone);
       await attachAccessories(animal.scene, chosen, pet.id);
       if (gone) return;
 
@@ -162,7 +167,7 @@ const GiftScene = forwardRef<GiftSceneHandle, Props>(({ petId, extras, opened = 
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [petId, key]);
+  }, [petId, key, tone]);
 
   return (
     <div ref={host} className="gf-scene" aria-hidden>

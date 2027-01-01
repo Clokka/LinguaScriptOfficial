@@ -1,13 +1,16 @@
 // Gifts between friends: open one, send one back, welcome a new friend, borrow a cap for a day.
 // You learn 5 words to wrap a gift; a welcome gift needs none. Always a "Not today": nobody owes anybody a gift.
 // The rules live in the database (docs/sql/gifts.sql). Without them `gifts` is null and nothing shows.
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PetHello } from "@/components/pets/PetHello";
 import { GIFT_ITEMS, giftItem, giftLang, giftLine, linesFor } from "@/lib/giftLines";
 import { petals } from "@/lib/petals";
 import type { LevelColour } from "@/lib/chameleonLevel";
+import type { GiftSceneHandle } from "@/components/pets/GiftScene";
 import "./gifts.css";
+
+const GiftScene = lazy(() => import("@/components/pets/GiftScene"));
 
 export interface GiftsHome { words: number; mine: string[]; inbox: { id: string; from: string; kind: "gift" | "borrow"; item: string | null; language: string }[]; sentToday: string[]; asked: { to: string; item: string }[]; welcome: string[] }
 export interface GiftPerson { id: string; name: string; pet: string; tone: LevelColour; wear?: string[] }
@@ -31,7 +34,11 @@ interface Props { view: GiftView; gifts: GiftsHome; me: GiftPerson; who: (id: st
 
 export function GiftScreen({ view, gifts, me, who, lang, rpc, onLearn, onView, reload }: Props) {
   const [busy, setBusy] = useState(false);
-  const [got, setGot] = useState<{ item: string; line: number; language: string; from: string } | null>(null);
+  type Got = { item: string; line: number; language: string; from: string };
+  const [got, setGot] = useState<Got | null>(null);
+  const given = useRef<Got | null>(null);
+  const scene = useRef<GiftSceneHandle>(null);
+  const [show, setShow] = useState<"loading" | "closed" | "opening" | "here">("loading"); // the present, then the walk in
   const saved = waitingGift();
   const [item, setItem] = useState(view.see === "give" && saved?.to === view.to ? saved.item : "tulips");
   const [line, setLine] = useState<number | null>(null);
@@ -68,11 +75,25 @@ export function GiftScreen({ view, gifts, me, who, lang, rpc, onLearn, onView, r
         <button className="big" disabled={busy} onClick={() => answer(true)}>Lend the {giftItem(mail.item ?? "").name.toLowerCase()}</button>
         <button className="gi-later" disabled={busy} onClick={() => answer(false)}>Not now</button></>);
     }
-    const open = async () => { const d = await run("gift_open", { _id: mail.id }); if (d) { setGot(d); void petals(); await reload(); } };
+    // The present opens, your friend's animal walks in with the gift, jumps, and petals fall. Then what they said.
+    const open = async () => {
+      if (show !== "closed" || busy) return;
+      const d = await run("gift_open", { _id: mail.id });
+      if (!d) return;
+      given.current = d;
+      setShow("opening");
+      scene.current?.open();
+    };
+    const here = () => { setShow("here"); scene.current?.celebrate(); void petals(); window.setTimeout(() => { setGot(given.current); void reload(); }, 3200); };
     return middle(<>
-      <h1>{from.name} sent you a gift</h1>
-      <div className="gi-pair"><PetHello petId={from.pet} tone={from.tone} wear={from.wear} hello={0} /><img className="gi-box" src="/gifts/p/present.webp" alt="" /></div>
-      <button className="big" disabled={busy} onClick={open}>Open it</button>{later("Later")}</>);
+      <h1>{show === "here" ? `${from.name} brought you ${giftItem(given.current?.item ?? "").many ? "" : "a "}${giftItem(given.current?.item ?? "").name.toLowerCase()}` : `${from.name} sent you a gift`}</h1>
+      <button type="button" className="gi-tap" aria-label="Open your gift" disabled={show !== "closed" || busy} onClick={open}>
+        <Suspense fallback={<div className="gf-scene" />}>
+          <GiftScene ref={scene} petId={from.pet} tone={from.tone} extras={from.wear ?? []} onReady={() => setShow((x) => (x === "loading" ? "closed" : x))} onOpened={here} />
+        </Suspense>
+        {show === "here" && given.current && <span className="gi-brought"><Pic item={given.current.item} tone={from.tone} /></span>}
+      </button>
+      {(show === "loading" || show === "closed") && <><button className="big" disabled={busy || show === "loading"} onClick={open}>{show === "loading" ? "One moment…" : "Open it"}</button>{later("Later")}</>}</>);
   }
 
   const to = who(view.to);
