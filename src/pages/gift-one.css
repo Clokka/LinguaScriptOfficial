@@ -1,0 +1,20 @@
+/* The gift page (/pro-chameleon), on top of discover.css and black.css: <div className="fh dk bk gf">. */
+.fh.bk.gf{min-height:100dvh;padding-bottom:0;text-align:center;display:flex;justify-content:center}
+.gf main{width:100%;max-width:430px;min-height:100dvh;display:flex;flex-direction:column;padding:max(40px,env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom))}
+.gf h1{font-size:36px;font-weight:900;line-height:1.1;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance}
+.gf .gf-s{color:#C9CDD2;font-size:18px;margin-top:10px;min-height:26px}
+.gf .gf-s b{color:#fff;font-weight:900}
+.gf .gf-box{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:300px}
+.gf .gf-scene{width:min(360px,100%);aspect-ratio:1}
+.gf .gf-scene img{display:block;width:62%;margin:22% auto 0}
+.gf .gf-tap{display:block;width:100%;background:none;cursor:pointer}
+.gf .gf-tap:disabled{cursor:default}
+.gf .gf-say{position:absolute;left:50%;top:6%;transform:translateX(-50%);z-index:2;background:#fff;color:#09090B;border-radius:22px 22px 22px 6px;padding:11px 20px;font-size:21px;font-weight:900;line-height:1.2;width:max-content;max-width:90%;animation:gf-pop .3s cubic-bezier(.3,1.6,.6,1) both}
+@keyframes gf-pop{from{opacity:0;transform:translateX(-50%) scale(.6)}}
+.gf .gf-do{display:grid;gap:12px;min-height:132px;align-content:end}
+.gf .gf-do .big{min-height:60px;font-size:18px}
+.gf .gf-do .pill{min-height:54px;width:100%;font-size:18px}
+.gf .gf-do p{color:#C9CDD2;font-size:15px}
+.gf .gf-do .bad{color:#FF9F97}
+@media(prefers-reduced-motion:reduce){.gf .gf-say{animation:none}}
+@media(max-height:640px){.gf main{padding-top:22px}.gf h1{font-size:30px}.gf .gf-box{min-height:240px}.gf .gf-scene{width:260px}}

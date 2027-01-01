@@ -22,7 +22,7 @@ import "./discover.css";
 import "./black.css";
 import "./friends.css";
 
-interface Person { id: string; self: boolean; name: string; pet: string; language: string; level: string | null; open: boolean; public: boolean; words: number | null; days: number[] | null; five: number | null }
+interface Person { id: string; self: boolean; name: string; pet: string; language: string; level: string | null; wear?: string[]; open: boolean; public: boolean; words: number | null; days: number[] | null; five: number | null }
 interface Answer { user: string; day: string; question: number; answer: number; language: string }
 interface Ask { id: string; from: string; to: string; question: number; answer: number | null; language: string | null }
 interface Home { today: string; people: Person[]; answers: Answer[]; asks: Ask[]; nudged: string[]; nudgedBy: string[]; requests: { id: string; name: string; pet: string }[]; taipan: boolean }
@@ -38,8 +38,8 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record
 const tone = (p?: { level: string | null } | null) => levelColour(p?.level);
 const FAILED = "That didn’t work. Please try again.";
 
-const Face = ({ p }: { p: { pet: string; level?: string | null } }) => (
-  <span className="fr-face" style={{ borderColor: LEVEL_HEX[levelColour(p.level)] }}><img src={`${helloPicture(p.pet, levelColour(p.level))}-still.webp`} alt="" width={240} height={240} /></span>
+const Face = ({ p }: { p: { pet: string; level?: string | null; wear?: string[] } }) => (
+  <span className="fr-face" style={{ borderColor: LEVEL_HEX[levelColour(p.level)] }}><img src={`${helloPicture(p.pet, levelColour(p.level), p.wear)}-still.webp`} alt="" width={240} height={240} /></span>
 );
 const Row = ({ label, count, onClick }: { label: string; count?: number; onClick: () => void }) => (
   <button onClick={onClick}><span>{label}</span>{count !== undefined && <em>{count}</em>}</button>
@@ -84,10 +84,11 @@ export default function Friends() {
   const load = useCallback(async () => {
     if (!user) return;
     const words = await fiveToday(lang);
-    const [h, saved, me] = await Promise.all([
+    const [h, saved, me, worn] = await Promise.all([
       rpc("friends_home", { _language: lang, _words: words.map((w) => w.w) }),
       words.length ? supabase.from("saved_words").select("word, state").eq("user_id", user.id).eq("language", lang).in("word", words.map((w) => w.w)) : Promise.resolve({ data: [] }),
       supabase.from("profiles").select("friend_code, username").eq("user_id", user.id).maybeSingle(),
+      rpc("friends_wear"),
     ]);
     setFive(words);
     setColours(Object.fromEntries(((saved.data ?? []) as { word: string; state: string | null }[]).map((w) => [normalizeToken(w.word), w.state ?? "red"])));
@@ -95,7 +96,9 @@ export default function Friends() {
     setCode(p?.friend_code ?? "");
     setUsername(p?.username ?? "");
     setFailed(!!h.error);
-    if (!h.error) setHome(h.data as Home);
+    if (h.error) return;
+    const now = h.data as Home, clothes = (worn.data ?? []) as { user_id: string; pet_id: string; wear: string[] }[];
+    setHome({ ...now, people: now.people.map((x) => ({ ...x, wear: clothes.find((c) => c.user_id === x.id && c.pet_id === x.pet)?.wear })) });
   }, [user, lang]);
   useEffect(() => { void load(); }, [load]);
 
@@ -207,7 +210,7 @@ export default function Friends() {
   const quiet = friends.filter((p) => !today.some((a) => a.user === p.id)), canNudge = quiet.filter((p) => !home.nudged.includes(p.id));
 
   const noFriends = <section className="cd" style={{ textAlign: "center" }}>
-    <div className="fr-two one"><PetHello petId={me?.pet ?? "chameleon"} tone={tone(me)} hello={hello.me ?? 0} /></div>
+    <div className="fr-two one"><PetHello petId={me?.pet ?? "chameleon"} tone={tone(me)} wear={me?.wear} hello={hello.me ?? 0} /></div>
     <h2>Learn with a friend</h2><p className="sb">You get the same 5 words, and you see the days you both came.</p>
     <button className="big" style={{ marginTop: 14 }} onClick={invite}>Invite a friend</button></section>;
 
@@ -221,8 +224,8 @@ export default function Friends() {
     return <>
       <section className="cd">
         <div className="fr-two">
-          <button onClick={() => wave("me")} aria-label="Say hello to your animal"><PetHello petId={me.pet} tone={tone(me)} hello={hello.me ?? 0} /><b>You</b></button>
-          <button className="flip" onClick={() => wave(buddy.id)} aria-label={`Say hello to ${buddy.name}’s animal`}><PetHello petId={buddy.pet} tone={tone(buddy)} hello={hello[buddy.id] ?? 0} /><b>{buddy.name}</b></button>
+          <button onClick={() => wave("me")} aria-label="Say hello to your animal"><PetHello petId={me.pet} tone={tone(me)} wear={me.wear} hello={hello.me ?? 0} /><b>You</b></button>
+          <button className="flip" onClick={() => wave(buddy.id)} aria-label={`Say hello to ${buddy.name}’s animal`}><PetHello petId={buddy.pet} tone={tone(buddy)} wear={buddy.wear} hello={hello[buddy.id] ?? 0} /><b>{buddy.name}</b></button>
         </div>
         <h2 style={{ textAlign: "center" }}>You and {buddy.name}</h2>
         {buddy.open ? <><p className="sb" style={{ textAlign: "center" }}>{both.length} of 7 days together this week</p>

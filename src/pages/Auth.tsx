@@ -12,6 +12,7 @@ import { useT } from "@/i18n";
 import { UiLanguageSwitcher } from "@/components/UiLanguageSwitcher";
 import { applyGuestOnboarding } from "@/lib/guestOnboarding";
 import { GOOGLE_WEB_CLIENT_ID, canUseGoogleButton, googleCredentialHash, loadGoogleScript, makeNonce, signInWithGoogleCredential, signInWithGoogleRedirect, startBrandedGoogleRedirect, takeBrandedGoogleReturn } from "@/lib/googleSignIn";
+import { isGift } from "@/lib/giftLink";
 import { isPhoneGoogleState, phoneGoogleReturn } from "@linguascript/core/phoneGoogle";
 
 function GoogleIcon() {
@@ -134,8 +135,8 @@ const Auth = () => {
     const done = Boolean((prof as any)?.onboarded || (prof as any)?.cef_level)
       || (!!u.user && await applyGuestOnboarding(u.user.id));
     if (done) { try { localStorage.removeItem("ls.onboardingState.v1"); } catch { /* ignore */ } }
-    // The present and the demo carry on where they stopped; onboarding comes after.
-    navigate(done || /^\/(gift|demo)\?/.test(next) ? next : "/onboarding", { replace: true });
+    // Gifts and the demo carry on where they stopped; onboarding comes after.
+    navigate(done || isGift(next) ? next : "/onboarding", { replace: true });
   };
 
   // Back from Google's redirect login (signInWithGoogleRedirect): supabase-js has
@@ -330,7 +331,7 @@ const Auth = () => {
           data: { display_name: displayName },
           emailRedirectTo:
             window.location.origin +
-            (inviteToken ? `/auth?invite=${inviteToken}` : "/discover"),
+            (inviteToken ? `/auth?invite=${inviteToken}` : isGift(next) ? next : "/discover"),
         },
       });
       if (error) {
@@ -348,6 +349,8 @@ const Auth = () => {
         });
         setIsLogin(true);
       } else {
+        // If the email opens the front page instead, Index.tsx still finds the gift.
+        if (isGift(next)) localStorage.setItem("pendingAuthNext", next);
         toast({
           title: "Check your email ✉️",
           description: `We sent a confirmation link to ${email}. Click it to activate your account.`,

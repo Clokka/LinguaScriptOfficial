@@ -17,7 +17,7 @@ interface PetGalleryProps {
 }
 
 export function PetGallery({ open, onClose, level = "a1" }: PetGalleryProps) {
-  const { activePet, setActivePet, petCollection } = usePet();
+  const { activePet, setActivePet, petCollection, wear, clothes, setDressed } = usePet();
   const [picked, setPicked] = useState(activePet ?? "chameleon");
   const [hello, setHello] = useState(0);
   const [gifting, setGifting] = useState(false);
@@ -32,6 +32,9 @@ export function PetGallery({ open, onClose, level = "a1" }: PetGalleryProps) {
   const tap = (id: string) => { setPicked(id); setHello((n) => (petCollection.includes(id) ? n + 1 : 0)); };
   const choose = async () => { await setActivePet(pet.id); toast(`${pet.name} is your picture now.`); onClose(); };
 
+  const has = clothes[pet.id]?.length, on = !!wear[pet.id]?.length;
+  const dress = async () => { if (!(await setDressed(pet.id, !on))) toast.error("That didn’t work. Please try again."); };
+
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -41,12 +44,13 @@ export function PetGallery({ open, onClose, level = "a1" }: PetGalleryProps) {
 
           <div className="pt-top">
             <button type="button" className={mine ? "" : "no"} disabled={!mine} aria-label={`Say hello to ${pet.name}`} onClick={() => setHello((n) => n + 1)}>
-              <PetHello petId={pet.id} tone={tone} hello={mine ? hello : 0} />
+              <PetHello petId={pet.id} tone={tone} hello={mine ? hello : 0} wear={wear[pet.id]} />
             </button>
             <h3>{pet.name}</h3>
             <p>{mine ? pet.description : unlockLabel(pet.unlock)}</p>
             {mine && !active && <button type="button" className="pt-go" onClick={choose}>Choose {pet.name}</button>}
             {active && <span className="pt-on">This is your picture</span>}
+            {mine && !!has && <button type="button" className="pt-dress" onClick={dress}>{on ? "Take its clothes off" : "Put its clothes on"}</button>}
             {mine && <button type="button" className="pt-gift" onClick={() => setGifting(true)}>Give a friend this animal</button>}
           </div>
 
@@ -56,7 +60,7 @@ export function PetGallery({ open, onClose, level = "a1" }: PetGalleryProps) {
               return (
                 <button type="button" key={p.id} className={own ? "" : "no"} aria-pressed={p.id === pet.id} onClick={() => tap(p.id)}
                   aria-label={own ? `${p.name}${p.id === activePet ? ", your picture" : ""}` : `${p.name}, locked. ${unlockLabel(p.unlock)}`}>
-                  <img src={`${helloPicture(p.id, tone)}-still.webp`} alt="" width={240} height={240} />
+                  <img src={`${helloPicture(p.id, tone, own ? wear[p.id] : undefined)}-still.webp`} alt="" width={240} height={240} />
                   <b>{p.name}</b>
                   {!own && <small>{unlockLabel(p.unlock)}</small>}
                   {p.id === activePet && <i aria-hidden />}
