@@ -28,6 +28,8 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -46,54 +48,82 @@ object CardEvents {
 }
 
 /**
- * Instant French→English meanings with no internet: the 11,000+ most common
- * French subtitle words, bundled in the app (assets/dict/fr-en.tsv, built by
- * scripts/sync-instant-dict.mjs). Same keys as the website and the extension.
+ * Instant meanings with no internet: the whole open dictionary (Wiktionary, CC BY-SA 4.0), bundled in the app as
+ * assets/dict/<from>-<to>.tsv. Built by scripts/build-dictionary.py + scripts/sync-instant-dict.py.
+ *   habiter\tto live in         a base word and its meaning (a third column when it's written differently: "I")
+ *   habite\t=habiter            a form of it, so a conjugated or plural word still finds its base
  */
 object InstantDict {
-  private val maps = HashMap<String, HashMap<String, String>>()
+  class Entry(val base: String, val meaning: String)
+
+  private val PAIRS = setOf("fr-en", "es-en", "it-en", "en-fr", "en-es", "en-it")
+  private val maps = HashMap<String, HashMap<String, Entry>>()
   @Volatile private var loading = false
-  private val skip = Regex("[.,!?;:\"'`«»()\\[\\]…，。、！？；：「」『』（）《》〈〉“”‘’]")
-  private val elided = Regex("^(c|j|l|d|n|s|m|t|qu|jusqu|lorsqu|puisqu)'(.+)$")
+  private val skip = Regex("[.,!?;:\"'`«»()\\[\\]…，。、！？；：「」『』（）《》〈〉“”‘’¿¡]")
 
   private fun key(w: String) = w.lowercase(Locale.ROOT).replace(skip, "").trim()
 
   /** Start loading in the background so the first tap is already instant. */
-  fun preload(ctx: Context, pair: String = "fr-en") {
-    if (maps.containsKey(pair) || loading) return
+  fun preload(ctx: Context, pair: String = pairOf(ctx)) {
+    if (pair !in PAIRS || maps.containsKey(pair) || loading) return
     loading = true
     val app = ctx.applicationContext
     thread { try { load(app, pair) } finally { loading = false } }
   }
 
-  @Synchronized private fun load(ctx: Context, pair: String): HashMap<String, String>? {
+  /** The learner's own pair, from what the app last saw on the website. */
+  private fun pairOf(ctx: Context): String = try {
+    val cfg = JSONObject(File(ctx.filesDir, "ls-config.json").readText())
+    cfg.optString("learning", "fr").substringBefore("-") + "-" + cfg.optString("native", "en").ifEmpty { "en" }.substringBefore("-")
+  } catch (_: Exception) { "fr-en" }
+
+  @Synchronized private fun load(ctx: Context, pair: String): HashMap<String, Entry>? {
     maps[pair]?.let { return it }
     return try {
-      val m = HashMap<String, String>(16384)
+      val m = HashMap<String, Entry>(262144)
+      // Base words come first in the file, so every "=base" line finds its word.
       ctx.assets.open("dict/$pair.tsv").bufferedReader().useLines { lines ->
         for (l in lines) {
           val i = l.indexOf('\t')
-          if (i > 0) m[l.substring(0, i)] = l.substring(i + 1)
+          if (i <= 0) continue
+          val k = l.substring(0, i)
+          if (l.startsWith("=", i + 1)) { m[l.substring(i + 2)]?.let { m[k] = it } }
+          else {
+            val j = l.indexOf('\t', i + 1)
+            m[k] = if (j < 0) Entry(k, l.substring(i + 1)) else Entry(l.substring(j + 1), l.substring(i + 1, j))
+          }
         }
       }
+      maps.clear() // one language at a time, to keep the phone's memory free
       maps[pair] = m
       m
     } catch (_: Exception) { null }
   }
 
-  /** The meaning of ONE word, or null (phrases and unknown words go to the translator). */
-  fun lookup(ctx: Context, text: String, from: String, to: String): String? {
-    val pair = "$from-$to"
-    if (pair != "fr-en" || text.trim().contains(' ')) return null
-    val trimmed = text.trim()
-    // Numbers aren't translated, just written the same way — instant, no pack or network needed.
-    if (Regex("^\\d+%?$").matches(trimmed)) return trimmed
+  /** One word → its base word and meaning, or null (phrases and unknown words go to the translator). */
+  fun find(ctx: Context, text: String, from: String, to: String): Entry? {
+    val pair = from.substringBefore("-") + "-" + to.substringBefore("-")
+    val word = text.trim()
+    if (word.contains(' ')) return null
+    // Numbers aren't translated, just written the same way.
+    if (Regex("^\\d+%?$").matches(word)) return Entry(word, word)
+    if (pair !in PAIRS) return null
     val map = maps[pair] ?: load(ctx.applicationContext, pair) ?: return null
-    map[key(text)]?.let { return it }
-    val raw = text.lowercase(Locale.ROOT).replace('’', '\'')
-    val m = elided.find(raw) ?: return null
-    return map[key(m.groupValues[2])]
+    val raw = word.lowercase(Locale.ROOT).replace('’', '\'')
+    val whole = map[key(raw)]
+    if (!raw.contains('\'')) return whole
+    // "aujourd'hui" and "don't" are words of their own. But "t'as" is "as" (avoir), not "tas" (a heap).
+    if (whole != null && (whole.base.contains('\'') || from.startsWith("en"))) return whole
+    // l'pavé, j'ressens, d'm'isoler, Etj'ai (the screen reader lost a space): what follows the last apostrophe.
+    var rest = raw
+    while (rest.contains('\'')) {
+      rest = rest.substringAfter('\'')
+      if (key(rest).length > 1) map[key(rest)]?.let { return it }
+    }
+    return whole
   }
+
+  fun lookup(ctx: Context, text: String, from: String, to: String): String? = find(ctx, text, from, to)?.meaning
 }
 
 class ProcessTextActivity : Activity() {
@@ -270,9 +300,11 @@ class ProcessTextActivity : Activity() {
       setOnClickListener { save() }
     }
     row.addView(saveBtn, LinearLayout.LayoutParams(0, dp(52), 1f).apply { rightMargin = dp(10) })
-    row.addView(Button(this).apply {
-      text = "🦎"
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+    row.addView(ImageButton(this).apply {
+      // The real chameleon (the app's own icon), never the lizard emoji.
+      setImageDrawable(packageManager.getApplicationIcon(packageName))
+      scaleType = ImageView.ScaleType.FIT_CENTER
+      setPadding(dp(8), dp(8), dp(8), dp(8))
       background = rounded(surface, 16, line)
       contentDescription = "Open LinguaScript"
       setOnClickListener { openApp("/flashcards") }
@@ -316,20 +348,24 @@ class ProcessTextActivity : Activity() {
     }
   }
 
+  /** A dictionary answer: "habiter: to live in" for a tapped "habite", just the meaning for a base word. */
+  private fun showEntry(e: InstantDict.Entry, from: String) {
+    translation = e.meaning
+    detected = from
+    val same = e.base.equals(selected.trim().trim('.', ',', '!', '?', ';', ':', '…'), ignoreCase = true)
+    transView.text = if (same) e.meaning else "${e.base}: ${e.meaning}"
+    transView.setTextColor(white)
+    showLangLine(from, native)
+  }
+
   private fun translate() {
-    // Instant: a French word comes straight from the built-in pack, no internet at all.
+    // Instant: the word comes straight from the dictionary inside the app, no internet at all.
     val packLang = knownLanguage.ifEmpty { learning }
-    if (packLang == "fr" && native == "en") {
-      val quick = InstantDict.lookup(this, selected, "fr", "en")
-      if (quick != null) {
-        translation = quick
-        detected = "fr"
-        transView.text = quick
-        transView.setTextColor(white)
-        showLangLine("fr", "en")
-        applyState()
-        return
-      }
+    val quick = if (packLang.isEmpty()) null else InstantDict.find(this, selected, packLang, native)
+    if (quick != null) {
+      showEntry(quick, packLang)
+      applyState()
+      return
     }
     translating = true
     thread {
@@ -345,19 +381,13 @@ class ProcessTextActivity : Activity() {
         translating = false
         // Last resort before giving up: the big built-in dictionary, keyed off
         // the account's actual learning language — not whatever language this
-        // one tap happened to be told, which can be stale or wrong for OCR'd
-        // text. "cas" (and 15,000 other common French words) are in this pack;
-        // a network failure shouldn't still mean "no meaning yet" for those.
+        // one tap happened to be told, which can be stale or wrong for OCR'd text.
         val lastChance = if (res == null || res.first.isEmpty())
-          InstantDict.lookup(this@ProcessTextActivity, selected, learning, native) else null
+          InstantDict.find(this@ProcessTextActivity, selected, learning, native) else null
         if (lastChance != null) {
-          translation = lastChance
-          detected = learning
-          transView.text = lastChance
-          transView.setTextColor(white)
-          showLangLine(learning, native)
+          showEntry(lastChance, learning)
         } else if (res == null || res.first.isEmpty()) {
-          transView.text = "No meaning yet. Save it anyway: we'll add the meaning in the app."
+          transView.text = "We don’t know this one yet. You can still save it."
         } else {
           translation = res.first
           detected = res.second

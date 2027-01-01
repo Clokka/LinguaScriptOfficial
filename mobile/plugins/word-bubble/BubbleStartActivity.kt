@@ -114,7 +114,7 @@ class BubbleStartActivity : Activity() {
           result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
         Toast.makeText(
           this,
-          if (added) "LinguaScript is in your quick settings. Tap it any time to bring the 🦎 back."
+          if (added) "LinguaScript is in your quick settings. Tap it any time to bring the chameleon back."
           else "Swipe down twice, tap the pencil, and drag LinguaScript into your top tiles.",
           Toast.LENGTH_LONG,
         ).show()

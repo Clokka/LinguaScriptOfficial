@@ -150,7 +150,7 @@ class BubbleService : Service() {
     val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
     val notification = builder
       .setSmallIcon(applicationInfo.icon)
-      .setContentTitle("🦎 Colour your words")
+      .setContentTitle("Colour your words")
       .setContentText("Tap the bubble on any screen")
       .setOngoing(true)
       .addAction(Notification.Action.Builder(null, "Turn off", stop).build())
@@ -329,7 +329,7 @@ class BubbleService : Service() {
   /** Dropped on the ✕: bubble off until the tile or the Profile switch turns it on again. */
   private fun turnOff() {
     getSharedPreferences("ls-bubble", MODE_PRIVATE).edit().putBoolean("on", false).apply()
-    Toast.makeText(this, "🦎 LinguaScript bubble off — turn it on from the quick settings tile", Toast.LENGTH_LONG).show()
+    Toast.makeText(this, "LinguaScript bubble off — turn it on from the quick settings tile", Toast.LENGTH_LONG).show()
     stopSelf()
   }
 
@@ -628,7 +628,7 @@ class BubbleService : Service() {
         "When you turn on live colours, LinguaScript looks at the words on your screen and colours the ones in your decks.\n\n" +
         "The words are read on your phone. Nothing is uploaded, and screens are not kept.\n\n" +
         "The red dot in the top bar is Android's sign that the screen is being read. It shows for as long as live colours are on.\n\n" +
-        "Tap 🦎 to pause on a line. Hold 🦎 to stop.")
+        "Tap the chameleon to pause on a line. Hold it to stop.")
       .setPositiveButton("Got it") { d, _ ->
         d.dismiss()
         prefs().edit().putBoolean("explainer_seen", true).apply()
@@ -685,7 +685,7 @@ class BubbleService : Service() {
     if (s.display == null) { stopLive(); captureFailed(); return }
     showLiveOverlay(s)
     s.quietUntil = SystemClock.uptimeMillis() + 2600
-    Toast.makeText(this, "🔴 Live colours on. Tap 🦎 to pause and tap a word", Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, "🔴 Live colours on. Tap the chameleon to pause and tap a word", Toast.LENGTH_SHORT).show()
     main.postDelayed(liveIdleCheck, 60_000)
   }
 
