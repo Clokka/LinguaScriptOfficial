@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
 import { getGuestWords } from "@/lib/guestWords";
+import { saveFile } from "@/lib/saveFile";
 import { track } from "@/lib/analytics";
 import { baseMeaning, baseWord } from "@/lib/vocab";
 import { toAnkiCsv, toQuizletText, type ExportWord } from "@linguascript/core/export";
@@ -40,12 +41,11 @@ async function loadWords(user: User | null, language: string, filter: Filter): P
   return rows;
 }
 
-function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+/** The installed app can't save files: say where it works instead of claiming it worked. */
+const tooOld = () => toast.error("This version of the app can’t save files", {
+  description: "Nothing was exported. Open linguascript.co.uk in Chrome, sign in, and tap Export there.",
+  duration: 12000,
+});
 
 export function ExportWordsMenu({ user, language, filter, className = "gap-2 rounded-full", plain }: { user: User | null; language: string; filter: Filter; className?: string; plain?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -57,13 +57,13 @@ export function ExportWordsMenu({ user, language, filter, className = "gap-2 rou
       const words = await loadWords(user, language, filter);
       if (!words.length) { toast("No words to export yet. Save some words while you watch first."); return; }
       if (to === "anki") {
-        download(`linguascript-${language}-${label}.csv`, toAnkiCsv(words), "text/csv;charset=utf-8");
+        if (await saveFile(`linguascript-${language}-${label}.csv`, toAnkiCsv(words), "text/csv") === "app-too-old") { tooOld(); return; }
         toast.success(`Exported ${words.length} words for Anki`, { description: "In Anki: File → Import → choose the file → Import." });
       } else {
         const text = toQuizletText(words);
         let copied = false;
         try { await navigator.clipboard.writeText(text); copied = true; } catch { /* clipboard blocked: download instead */ }
-        if (!copied) download(`linguascript-${language}-${label}-quizlet.txt`, text, "text/plain;charset=utf-8");
+        if (!copied && await saveFile(`linguascript-${language}-${label}-quizlet.txt`, text, "text/plain") === "app-too-old") { tooOld(); return; }
         toast.success(copied ? `Copied ${words.length} words for Quizlet` : `Downloaded ${words.length} words for Quizlet`, {
           description: "In Quizlet: Create → Flashcard set → Import → paste. Keep Tab and New line selected.",
         });

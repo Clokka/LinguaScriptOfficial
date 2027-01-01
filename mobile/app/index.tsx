@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Image, StyleSheet, BackHandler, Platform, AppState } from 'react-native';
 import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
@@ -297,6 +298,15 @@ export default function AppScreen() {
             const msg = JSON.parse(e.nativeEvent.data);
             if (msg.type === 'google-signin' && e.nativeEvent.url.startsWith(`${APP_URL}/`) && isPhoneGoogleState(msg.state)) {
               void signInWithGoogle(msg.state);
+              return;
+            }
+            // A file from the site (Export words): write it, then let the person pick where it goes.
+            if (msg.type === 'save-file' && e.nativeEvent.url.startsWith(`${APP_URL}/`) && typeof msg.text === 'string') {
+              const file = `${FileSystem.cacheDirectory}${String(msg.name || 'linguascript.txt').replace(/[^\w.-]+/g, '-').slice(0, 80)}`;
+              const tell = (ok: boolean) => webRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ls:file',{detail:{ok:${ok}}}));true;`);
+              FileSystem.writeAsStringAsync(file, msg.text)
+                .then(() => { tell(true); return Sharing.shareAsync(file, { mimeType: String(msg.mime || 'text/plain'), dialogTitle: 'Save or open your words' }); })
+                .catch(() => tell(false));
               return;
             }
             if (msg.type === 'inbox-ready') { flushInbox(); return; }
