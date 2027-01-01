@@ -287,8 +287,6 @@ const LandingPage4 = () => {
           look different.
         </p>
 
-          ))}
-        </div>
       </Section>
 
       {/* ── 5. CALL TO ACTION ── */}
