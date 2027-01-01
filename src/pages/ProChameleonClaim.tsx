@@ -65,8 +65,7 @@ export default function ProChameleonClaim() {
       const mine = !!data.mine && params.get("claim") !== "1";
       setInfo({ pet: data.pet_id ?? "chameleon", extras: data.accessories ?? [], days: data.days ?? null, to: data.to_name ?? null, from: data.from_name ?? null, mine, friends: !!data.friends });
       if (data.friends) setFriend("yes");
-      setFlowers(mine);
-      setPhase(mine ? "claimed" : "closed");
+      setPhase("closed"); // a gift you already have opens again too: the present, the walk and the celebration
     });
     return () => { on = false; };
   }, [token, authLoading, info]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -99,6 +98,7 @@ export default function ProChameleonClaim() {
   const open = () => { if (phase === "closed" && ready) { setPhase("opening"); scene.current?.open(); } };
   const opened = () => {
     if (party.current) { party.current = false; cheer(); return; }
+    if (info?.mine) { setPhase("claimed"); cheer(); return; } // already theirs: nothing to keep, just the party
     setPhase((p) => (p === "opening" ? "opened" : p));
   };
   const addFriend = async () => {
@@ -138,7 +138,7 @@ export default function ProChameleonClaim() {
             {phase === "claimed" && flowers && info.extras.includes("flowers") && <span className="gf-say" key="f">I brought you flowers.</span>}
             <button type="button" className="gf-tap" aria-label="Open your gift" disabled={phase !== "closed" || !ready} onClick={open}>
               <Suspense fallback={<div className="gf-scene" />}>
-                <GiftScene ref={scene} petId={pet.id} extras={info.extras} opened={info.mine} onReady={() => setReady(true)} onOpened={opened} onFlowers={() => setFlowers(true)} />
+                <GiftScene ref={scene} petId={pet.id} extras={info.extras} onReady={() => setReady(true)} onOpened={opened} onFlowers={() => setFlowers(true)} />
               </Suspense>
             </button>
           </div>

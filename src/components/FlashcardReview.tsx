@@ -534,15 +534,17 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     else if (dx < -90) grade("again", "left");
   };
 
-  // Next-review previews for the fixed Good / Easy buttons, from the real ladder.
+  // What happens next, for the fixed Good / Easy buttons, from the real ladder.
   const previews = useMemo(() => {
     if (!current) return null;
     const prev = (current.state ?? "red") as DeckState;
     const good = promote(prev, true);
     const easy = promote(good, true);
+    // Red and orange words: say the colour the word turns ("5 min" under Easy and "1 day" under Good looked swapped).
+    const says = (to: DeckState) => (prev === "green" ? previewLabel(nextReviewInterval(current.interval_days, true, true, true)) : `turns ${to}`);
     return {
-      good: nextReviewInterval(current.interval_days, true, prev === "green", good === "green"),
-      easy: nextReviewInterval(current.interval_days, true, prev === "green", easy === "green"),
+      good: says(good),
+      easy: says(easy),
     };
   }, [current]);
 
@@ -834,13 +836,13 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
           <>
             <div className={cn("fcp-grades", !revealed && "is-off")}>
               <button type="button" onClick={() => grade("again", "left")} disabled={!revealed || busy}>
-                Don't know<small>back to red</small>
+                Don't know<small>see it again</small>
               </button>
               <button type="button" className="primary" onClick={() => grade("good", "right")} disabled={!revealed || busy}>
-                Good<small>{previewLabel(previews.good)}</small>
+                Good<small>{previews.good}</small>
               </button>
               <button type="button" onClick={() => grade("easy", "up")} disabled={!revealed || busy}>
-                Easy<small>{previewLabel(previews.easy)}</small>
+                Easy<small>{previews.easy}</small>
               </button>
             </div>
             <p className="fcp-tip">
