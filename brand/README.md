@@ -175,6 +175,7 @@ Black is the main look again. `/discover` has it first; other pages follow once 
 
 - An animal stands still until the learner does something. Then it makes one move, about a second long, and is still again. No loops, no slow spinning, no floating.
 - My animals (`src/components/pets/PetGallery.tsx`): tap an animal and it says hello once (the `Clicked` move, `Swim` for the herring). Locked animals never move.
+- Animal words (1 Jan 2027, `src/lib/pets.ts`): the animal speaks for itself, first person, one or two short friendly lines ("I’m learning too."). Choosing one says "Make this one mine", then "This one’s mine". Outfits: "No outfit today" / "Put the outfit on". Never "take its clothes off" (Rowan rejected it).
 - Pictures, not live 3D: `public/pets/hello/<name>-still.webp` (7 KB) and `<name>.webp` (16 small pictures side by side, about 95 KB, loaded only when tapped).
 - The clip names in the .glb files are `Idle_A`, `Clicked`, `Bounce` and so on. There is no `Idle`: asking for it plays the first clip, `Attack`, on repeat. That was the old bouncing.
 - With "less motion" switched on in the phone, animals only change picture.

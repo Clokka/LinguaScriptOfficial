@@ -30,8 +30,9 @@ export function PetGallery({ open, onClose, level = "a1" }: PetGalleryProps) {
   const pets = [...PETS].sort((a, b) => Number(petCollection.includes(b.id)) - Number(petCollection.includes(a.id)));
 
   const tap = (id: string) => { setPicked(id); setHello((n) => (petCollection.includes(id) ? n + 1 : 0)); };
-  const choose = async () => { await setActivePet(pet.id); toast(`${pet.name} is your picture now.`); onClose(); };
+  const choose = async () => { await setActivePet(pet.id); toast(`${pet.name} is with you now.`); onClose(); };
 
+  const have = petCollection.filter((id) => getPetById(id)).length, left = PETS.length - have;
   const has = clothes[pet.id]?.length, on = !!wear[pet.id]?.length;
   const dress = async () => { if (!(await setDressed(pet.id, !on))) toast.error("That didn’t work. Please try again."); };
 
@@ -40,7 +41,7 @@ export function PetGallery({ open, onClose, level = "a1" }: PetGalleryProps) {
       <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="pt-box">
           <DialogTitle className="pt-h">My animals</DialogTitle>
-          <DialogDescription className="pt-s">You have {petCollection.filter((id) => getPetById(id)).length} of {PETS.length}</DialogDescription>
+          <DialogDescription className="pt-s">{left > 0 ? `${have} with you, ${left} more to meet` : `All ${have} are with you`}</DialogDescription>
 
           <div className="pt-top">
             <button type="button" className={mine ? "" : "no"} disabled={!mine} aria-label={`Say hello to ${pet.name}`} onClick={() => setHello((n) => n + 1)}>
@@ -48,10 +49,10 @@ export function PetGallery({ open, onClose, level = "a1" }: PetGalleryProps) {
             </button>
             <h3>{pet.name}</h3>
             <p>{mine ? pet.description : unlockLabel(pet.unlock)}</p>
-            {mine && !active && <button type="button" className="pt-go" onClick={choose}>Choose {pet.name}</button>}
-            {active && <span className="pt-on">This is your picture</span>}
-            {mine && !!has && <button type="button" className="pt-dress" onClick={dress}>{on ? "Take its clothes off" : "Put its clothes on"}</button>}
-            {mine && <button type="button" className="pt-gift" onClick={() => setGifting(true)}>Give a friend this animal</button>}
+            {mine && !active && <button type="button" className="pt-go" onClick={choose}>Make this one mine</button>}
+            {active && <span className="pt-on">This one’s mine</span>}
+            {mine && !!has && <button type="button" className="pt-dress" onClick={dress}>{on ? "No outfit today" : "Put the outfit on"}</button>}
+            {mine && <button type="button" className="pt-gift" onClick={() => setGifting(true)}>Give one to a friend</button>}
           </div>
 
           <div className="pt-grid">

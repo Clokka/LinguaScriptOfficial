@@ -185,7 +185,7 @@ export default function Discover() {
   const mineList = saved.map((k) => by[k]).filter(Boolean);
 
   const say = (f: Film) => f.from === "known" ? (f.original === lang ? "A film many people know" : `${f.e}. Now hear it in ${LANGS[lang]}`)
-    : f.from === "trend" ? `${f.e && f.e !== f.t ? `${f.e}. ` : ""}We haven’t checked the level yet`
+    : f.from === "trend" ? `${f.e && f.e !== f.t ? `${f.e}. ` : ""}We don’t know how hard it is yet`
     : SAY[f.key] ?? (f.e && f.e.toLowerCase() !== f.t.toLowerCase() ? `${f.e}. ${f.w}` : f.w);
   const why = (f: Film) => { const m = fits(f).find((x) => likes.includes(x)); return m ? `You like ${LIKES[m][0].toLowerCase()}` : f.from === "known" ? "You may know the story" : f.from === "trend" ? "Popular now" : ""; };
 
@@ -264,7 +264,7 @@ export default function Discover() {
         <Row title="For you" films={me} onOpen={open} sub={`${fifty.length ? `${LEVELS[level]}, ` : ""}${likes.length ? `with ${likes.map((x) => LIKES[x][0].toLowerCase()).join(" and ")} first` : "most popular first"}`} />
         <Row title="My list" films={mineList} onOpen={open} />
         <Row title={<>Films you may know, in <span translate="no">{LANGS[lang]}</span></>} films={known.filter(show)} onOpen={open} sub="You know the story, so it’s easier to follow" />
-        <Row title={<>Popular now in <span translate="no">{LANGS[lang]}</span></>} films={trend.filter(show)} onOpen={open} sub="We haven’t checked these levels yet" />
+        <Row title={<>Popular now in <span translate="no">{LANGS[lang]}</span></>} films={trend.filter(show)} onOpen={open} sub="We don’t know how hard these are yet" />
         {harder && fifty.length > 0 && <Row title="A bit harder" films={at(harder)} onOpen={open} />}
         {easier && fifty.length > 0 && <Row title="Easier" films={at(easier)} onOpen={open} />}
         {fifty.length > 0 && <button className="b2 all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide the full list" : `See all ${fifty.length} in ${LANGS[lang]}`}</button>}
