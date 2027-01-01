@@ -1,8 +1,9 @@
-// The Words page (/flashcards): the method in two steps. 1 learn the words, 2 see the words.
-// Step 3 (make a LinguaScript) is paused since 31 Dec 2026: see brand/README.md.
-// Loading, deep links and the review itself stay in src/pages/Flashcards.tsx.
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+// The Words page (/flashcards): three big decks, red, orange and green. Rowan's pick, 1 Jan 2027 ("big decks 1", number 1).
+// Tap a deck to see its words (/vocabulary?deck=red), or its button to practise. Loading, deep links and the
+// review itself stay in src/pages/Flashcards.tsx.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useTour } from "@/contexts/TourContext";
@@ -10,110 +11,102 @@ import { useDailyWordGoal } from "@/hooks/useDailyWordGoal";
 import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
 import { ScanPageButton } from "@/components/ScanPageButton";
 import { Seo } from "@/components/Seo";
-import { STORE_LINKS } from "@/components/landing/StoreBadges";
-import { baseWord, isReviewDue, normalizeToken } from "@/lib/vocab";
+import { baseWord, isReviewDue, maxState, normalizeToken } from "@/lib/vocab";
 import { dateInDays } from "@linguascript/core/review";
-import { topWords, type TopWord } from "@/lib/filmCoverage";
-import { chosenList, listName, loadList, saveWords, type ListWord } from "@/lib/wordLists";
+import { chosenList, loadList, saveWords, type ListWord } from "@/lib/wordLists";
 import { WordTabs } from "@/components/WordTabs";
 import { ownName } from "@/lib/chameleonLevel";
 import type { SavedWord } from "@/pages/Flashcards";
 import "@/pages/discover.css";
 import "@/pages/black.css";
 
-type Deck = "red" | "orange" | "green";
-const FILMS = `${import.meta.env.VITE_SUPABASE_URL || "https://wxlvxkeqhdlknthmliql.supabase.co"}/functions/v1/films`;
-const inApp = typeof window !== "undefined" && !!(window as any).ReactNativeWebView && /Android/i.test(navigator.userAgent);
+export type Deck = "red" | "orange" | "green";
+export const DECKS: { id: Deck; name: string; verb: string }[] = [
+  { id: "red", name: "New", verb: "Learn" }, { id: "orange", name: "Learning", verb: "Practise" }, { id: "green", name: "Known", verb: "Check" },
+];
+const inApp = typeof window !== "undefined" && "ReactNativeWebView" in window && /Android/i.test(navigator.userAgent);
 
-/** One film picture for this language, kept for the visit. */
-function useFilmPicture(lang: string) {
-  const [src, setSrc] = useState("");
-  useEffect(() => {
-    let on = true;
-    setSrc("");
-    const key = `ls.words.film.${lang}`;
-    const show = (p: string) => on && setSrc(/^\/[\w.-]+$/.test(p) ? `https://image.tmdb.org/t/p/w780${p}` : "");
-    try { const k = sessionStorage.getItem(key); if (k) { show(k); return; } } catch { /* private window */ }
-    fetch(`${FILMS}?lang=${lang}&country=GB&level=intermediate`).then((r) => (r.ok ? r.json() : null)).then((d) => {
-      const f = ((d?.films ?? []) as { backdrop?: string | null; pop?: number }[]).filter((x) => x.backdrop).sort((a, b) => (b.pop ?? 0) - (a.pop ?? 0))[0];
-      if (!f) return;
-      try { sessionStorage.setItem(key, f.backdrop!); } catch { /* private window */ }
-      show(f.backdrop!);
-    }).catch(() => { /* the plain background stays */ });
-    return () => { on = false; };
-  }, [lang]);
-  return [src, () => setSrc("")] as const;
+/** What a deck's button practises now: today's new words, or the words whose day has come. */
+function readyIn(deck: Deck, cards: SavedWord[], goal: number): SavedWord[] {
+  const mine = cards.filter((c) => (c.state ?? "red") === deck).sort((a, b) => (a.next_review ?? "").localeCompare(b.next_review ?? ""));
+  if (deck === "red") return mine.slice(0, Math.max(1, goal || 5));
+  const today = dateInDays(0);
+  return mine.filter((c) => (deck === "green" ? isReviewDue(c) : (c.next_review ?? "") <= today)).slice(0, 20);
 }
 
-export function WordsHome({ cards, counts, lang, signedIn, loading, error, refresh, openDeck, startWith }: {
-  cards: SavedWord[]; counts: Record<Deck, number>; lang: string; signedIn: boolean; loading: boolean; error: string | null;
-  refresh: () => void; openDeck: (d: Deck) => void; startWith: (cards: SavedWord[]) => void;
+export function WordsHome({ cards, lang, signedIn, loading, error, refresh, openDeck, startWith, gained }: {
+  cards: SavedWord[]; lang: string; signedIn: boolean; loading: boolean; error: string | null;
+  refresh: () => void; openDeck: (d: Deck) => void; startWith: (cards: SavedWord[]) => void; gained: Partial<Record<Deck, number>>;
 }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { goal } = useDailyWordGoal(lang);
-  const { active: touring } = useTour(); // the tour's "back" step goes to the films
-  const [top, setTop] = useState<TopWord[]>([]);
+  const { active: touring } = useTour(); // in the tour a tap opens the card itself, and the "back" step goes to the films
   const [from, setFrom] = useState<ListWord[]>([]); // the list new words come from (picked on /lists)
+  const [adding, setAdding] = useState(false);
   const list = chosenList(lang);
   useEffect(() => { let on = true; setFrom([]); loadList(lang, list).then((w) => on && setFrom(w)).catch(() => {}); return () => { on = false; }; }, [lang, list]);
-  const [adding, setAdding] = useState(false);
-  const [film, noFilm] = useFilmPicture(lang);
-  useEffect(() => { let on = true; setTop([]); topWords(lang).then((w) => on && setTop(w)); return () => { on = false; }; }, [lang]);
 
-  const today = dateInDays(0);
-  const review = useMemo(() => cards.filter((c) => (c.state === "green" ? isReviewDue(c) : c.state === "orange" && (c.next_review ?? "") <= today)), [cards, today]);
-  const fresh = useMemo(() => cards.filter((c) => (c.state ?? "red") === "red").slice(0, Math.max(1, goal || 5)), [cards, goal]);
-  const queue = [...review.slice(0, 20), ...fresh];
+  // "habite" and "habiter" count once, in the better of their colours, the same as on the deck's own page.
+  const count = useMemo(() => {
+    const m = new Map<string, Deck>();
+    for (const c of cards) { const k = normalizeToken(baseWord(c)) || c.id, s = (c.state ?? "red") as Deck, had = m.get(k); m.set(k, had ? maxState(had, s) : s); }
+    const n: Record<Deck, number> = { red: 0, orange: 0, green: 0 };
+    m.forEach((s) => { n[s] += 1; });
+    return n;
+  }, [cards]);
+  const ready = useMemo(() => Object.fromEntries(DECKS.map((d) => [d.id, readyIn(d.id, cards, goal)])) as Record<Deck, SavedWord[]>, [cards, goal]);
+  const next = DECKS.find((d) => ready[d.id].length)?.id ?? "red"; // he stands on the deck that's up next
+  const show = (d: Deck) => [...new Set([...ready[d], ...cards.filter((c) => (c.state ?? "red") === d).slice(0, 30)].map((c) => baseWord(c)))].filter((w) => w.length < 11).slice(0, 2);
+
   const have = useMemo(() => new Set(cards.flatMap((c) => [normalizeToken(c.word), normalizeToken(baseWord(c))])), [cards]);
-  const nextCommon = useMemo(() => from.filter((w) => !have.has(normalizeToken(w.w))).slice(0, Math.max(3, Math.min(goal || 5, 10))), [from, have, goal]);
-  const chips = (queue.length ? [...fresh, ...review].map((c) => baseWord(c)) : nextCommon.map((w) => w.w)).filter((w) => w.length < 18).slice(0, 3);
-
-  const addCommon = async () => {
+  const fresh = useMemo(() => from.filter((w) => !have.has(normalizeToken(w.w))).slice(0, Math.max(3, Math.min(goal || 5, 10))), [from, have, goal]);
+  const addNew = async () => {
     setAdding(true);
-    if (!(await saveWords(nextCommon, lang, user?.id))) toast.error("Those words didn’t save. Please try again.");
+    if (!(await saveWords(fresh, lang, user?.id))) toast.error("Those words didn’t save. Please try again.");
     setAdding(false);
     refresh();
   };
 
-  // A whole line the learner saved a word from (some were saved cut off), or just the word.
-  const line = useMemo(() => {
-    for (const c of [...fresh, ...review, ...cards]) {
-      const text = (c.context || "").trim(), at = text.toLowerCase().indexOf(c.word.toLowerCase());
-      if (at >= 0 && /[.!?…»”"]$/.test(text) && text.length <= 48 && text.length > c.word.length + 2) return [text.slice(0, at), text.slice(at, at + c.word.length), text.slice(at + c.word.length)];
-    }
-    return chips[0] ? ["", chips[0], ""] : null;
-  }, [cards, fresh, review, chips]);
+  // ?go=red (the button on a deck's own page) starts that deck.
+  const went = useRef(false);
+  useEffect(() => {
+    if (loading || went.current) return;
+    const go = new URLSearchParams(window.location.search).get("go") as Deck | null;
+    if (!go || !DECKS.some((d) => d.id === go)) return;
+    went.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (ready[go].length) startWith(ready[go]); else if (count[go]) openDeck(go);
+  }, [loading, ready, count, startWith, openDeck]);
 
+  const open = (d: Deck) => (touring && count[d] ? openDeck(d) : navigate(`/vocabulary?deck=${d}`));
   return (
     <div className="fh dk bk">
-      <Seo title="Your words" description="Learn the words, then see them in films." path="/flashcards" noindex />
+      <Seo title="Your words" description="Your new, learning and known words." path="/flashcards" noindex />
       <main className="in wide">
-        <div className="hd"><h1>Your words</h1><FilmTopLinks /><Link className="pill" to={touring ? "/discover" : "/profile"} translate="no" data-tour="page-back">{ownName(lang)}</Link></div>
+        <div className="hd"><h1>Words</h1><FilmTopLinks /><Link className="pill" to={touring ? "/discover" : "/profile?open=languages"} translate="no" data-tour="page-back">{ownName(lang)}</Link></div>
         <WordTabs />
-        {top.length > 0 && <div className="mv" aria-hidden><div translate="no">{[0, 1].flatMap((n) => top.slice(0, 24).map((w) => <span key={`${n}${w.r}`}><small>#{w.r}</small> {w.w}</span>))}</div></div>}
-        <div className="n3">
-          {([["red", "New", "#FF6B61"], ["orange", "Learning", "#FF8A00"], ["green", "Known", "#34C759"]] as const).map(([d, t, c]) =>
-            <button key={d} data-tour={`deck-${d}`} onClick={() => (counts[d] ? openDeck(d) : toast("No words here yet."))}><b style={{ color: c }}>{loading ? "–" : counts[d]}</b> {t}</button>)}
-        </div>
         {error && <div className="cd" role="alert"><h2>Your words didn’t load</h2><p className="sb">{error}</p><button className="pill" style={{ marginTop: 12 }} onClick={refresh}>Try again</button></div>}
-        <div className="steps">
-          <section className="cd">
-            <div className="st"><b className="w1">1</b><div><h2>Learn the words</h2><p className="sb">{loading ? "Getting your words…" : queue.length ? [fresh.length && `${fresh.length} new`, review.length && `${review.length} to review`].filter(Boolean).join(" and ") : cards.length ? "All done for today" : "Start with words people use every day"}</p></div></div>
-            {!loading && chips.length > 0 && <div className="wr" style={{ marginBottom: 14 }} translate="no">{chips.map((w) => <span className="rg" key={w}>{w}</span>)}</div>}
-            {queue.length ? <button className="big" onClick={() => startWith(queue)}>Start</button>
-              : nextCommon.length ? <button className="big" disabled={loading || adding} onClick={addCommon}>{adding ? "Adding…" : `Add ${nextCommon.length} ${list === "common" ? "common" : listName(list)} words`}</button>
-              : <Link className="big" to="/discover">Find words in a film</Link>}
-          </section>
-          <section className="cd">
-            <div className="st"><b>2</b><div><h2>See the words</h2><p className="sb">{inApp ? "In films and in your other apps" : "In films and videos"}</p></div></div>
-            <Link className="fm" to="/discover" aria-label="Find a film">{film && <img src={film} alt="" onError={noFilm} />}{line && <p translate="no">{line[0]}<b>{line[1]}</b>{line[2]}</p>}</Link>
-            <div className="lb"><b>Films</b><a href={STORE_LINKS.chrome} target="_blank" rel="noopener noreferrer">Chrome extension</a></div>
-            {inApp && chips[0] && <><Link className="ph" to="/overlay" translate="no">{chips.map((w, i) => <span key={w}><b style={{ background: ["#FF8A00", "#34C759", "#FF3B30"][i] }}>{w}</b> </span>)}<img src="/pets/cham-orange.webp" alt="" /></Link>
-              <div className="lb"><b>Your phone</b><Link to="/overlay">Chameleon overlay</Link></div></>}
-          </section>
+        <div className="dks">
+          {DECKS.map(({ id, name, verb }) => {
+            const n = ready[id].length, up = gained[id] ?? 0;
+            return <section key={id} className={`dck ${id}${next === id ? " up" : ""}`}>
+              {next === id && <img className="him" src={`/pets/cham-${id}.webp`} alt="" />}
+              <button className="all" data-tour={`deck-${id}`} onClick={() => open(id)} aria-label={`${name}, ${count[id]} words. See them all`} />
+              <h2>{name}</h2>
+              <p className="wds" translate="no">{!loading && show(id).map((w) => <span key={w}>{w}</span>)}</p>
+              <b className="num">{loading ? "–" : count[id].toLocaleString()}{up > 0 && <i key={up}>+{up}</i>}</b>
+              {loading ? <span />
+                : n > 0 ? <button className="go" onClick={() => startWith(ready[id])}>{verb} {n}<ChevronRight aria-hidden /></button>
+                : id === "red" && fresh.length > 0 ? <button className="go" disabled={adding} onClick={addNew}>{adding ? "Adding…" : `Add ${fresh.length} words`}</button>
+                : <em>{count[id] ? "Done for today" : "Empty for now"}</em>}
+            </section>;
+          })}
         </div>
         <div className="cd ls">
+          <Link to="/vocabulary"><span>All my words</span><em>{loading ? "" : (count.red + count.orange + count.green).toLocaleString()}</em></Link>
           <ScanPageButton onSaved={refresh} row />
+          {inApp && <Link to="/overlay"><span>Chameleon overlay</span></Link>}
           {!signedIn && <Link to="/auth?mode=signup&next=/flashcards"><span>Keep my words</span><em>Free account</em></Link>}
         </div>
       </main>

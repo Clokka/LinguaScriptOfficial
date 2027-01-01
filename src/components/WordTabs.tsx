@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
-/** Today, Mine, Lists: the three parts of Words. */
+/** My decks, Lists: the two parts of Words. */
 export function WordTabs() {
-  const here = useLocation().pathname;
-  return <nav className="wt" aria-label="Words">{[["/flashcards", "Today"], ["/vocabulary", "Mine"], ["/lists", "Lists"]].map(([to, t]) => <Link key={to} to={to} aria-current={here === to ? "page" : undefined}>{t}</Link>)}</nav>;
+  const lists = useLocation().pathname === "/lists";
+  return <nav className="wt" aria-label="Words"><Link to="/flashcards" aria-current={lists ? undefined : "page"}>My decks</Link><Link to="/lists" aria-current={lists ? "page" : undefined}>Lists</Link></nav>;
 }

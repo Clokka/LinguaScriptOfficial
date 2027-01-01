@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { X, Undo2, SlidersHorizontal, Volume2, Trophy } from "lucide-react";
-import { Button } from "./ui/button";
+import { X, Undo2, SlidersHorizontal, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,8 +16,8 @@ import "./FlashcardReview.css";
 
 /**
  * The review session, in the "Proposed" format from the flashcard mock-up:
- * 10 cards at a time, a fixed Again / Good / Easy row that shows when each card
- * comes back, swipe or key gestures, a missed card returning a few cards later,
+ * 10 cards at a time, on a card in the colour of its deck. Two answers, "Not yet" and
+ * "I know it", that say what colour the word turns (the card turns too), swipe or key gestures, a missed card returning a few cards later,
  * undo, sound on the learning-language side, and mixed-in listening and typing
  * cards. The review rules themselves (promote, the 5-minute / 1 / 3 / 7 / 14 /
  * 30-day ladder) live in packages/core and are only called from here.
@@ -35,7 +34,7 @@ export type CardType = "text" | "image";
 
 const COLOUR: Record<DeckState, string> = { red: "#FF3B30", orange: "#FF8A00", green: "#34C759" };
 
-type Grade = "again" | "good" | "easy";
+type Grade = "again" | "good";
 type Kind = "flip" | "listen" | "type";
 interface Plan { kind: Kind; options?: string[] }
 interface Moved { id: string; word: string; from: DeckState; to: DeckState; days: number }
@@ -72,7 +71,7 @@ interface FlashcardReviewProps {
   onClose: () => void;
   onCardReviewed?: (
     id: string,
-    patch: Pick<FlashcardData, "state" | "times_correct"> & { state_changed_at?: string },
+    patch: Pick<FlashcardData, "state" | "times_correct"> & Partial<Pick<FlashcardData, "next_review" | "interval_days" | "review_count" | "ease_factor">> & { state_changed_at?: string },
   ) => void;
   className?: string;
 }
@@ -108,8 +107,8 @@ function buildSession(all: FlashcardData[], start: number, mixed: boolean) {
 
 const emptyStats = (total: number): Stats => ({ first: 0, againCount: 0, correct: 0, wrong: 0, moved: [], total });
 
-/** "5 min" for the first gold review, otherwise days. */
-const previewLabel = (days: number) => (days === 0 ? "5 min" : days === 1 ? "1 day" : `${days} days`);
+/** When the word comes back. */
+const previewLabel = (days: number) => (days === 0 ? "again in 5 min" : days === 1 ? "again tomorrow" : `again in ${days} days`);
 
 /** Accent-tolerant, article-tolerant comparison for typed answers. */
 const norm = (s: string) =>
@@ -168,7 +167,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
   const [flipped, setFlipped] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [exit, setExit] = useState<"left" | "right" | "up" | null>(null);
+  const [exit, setExit] = useState<"left" | "right" | null>(null);
   const [chip, setChip] = useState<{ key: number; word: string; from: DeckState; to: DeckState; days: number; again: boolean } | null>(null);
   const [answer, setAnswer] = useState<{ ok: boolean; picked?: string } | null>(null);
   const [typed, setTyped] = useState("");
@@ -315,17 +314,13 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished]);
 
-  /** Apply one answer: Again keeps the deck, Good moves one deck, Easy moves two (the core rules). */
-  const grade = (g: Grade, how: "left" | "right" | "up") => {
+  /** Apply one answer: "Not yet" keeps the deck, "I know it" moves the word one deck on (the core rules). */
+  const grade = (g: Grade, how: "left" | "right") => {
     if (busy || !current) return;
     const card = current;
     const prevState = (card.state ?? "red") as DeckState;
     const correct = g !== "again";
-    let newState: DeckState = prevState;
-    if (correct) {
-      newState = promote(prevState, true);
-      if (g === "easy") newState = promote(newState, true);
-    }
+    const newState: DeckState = promote(prevState, correct);
     const newTimes = (card.times_correct ?? 0) + (correct ? 1 : 0);
     const srs = applySrsReview(
       { ease_factor: card.ease_factor, interval_days: card.interval_days, review_count: card.review_count },
@@ -333,13 +328,6 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
       { wasGreen: prevState === "green", isGreen: newState === "green" },
     );
     const changedAt = newState !== prevState ? new Date().toISOString() : null;
-    if (newState !== prevState) {
-      const deckName = { red: "Red", orange: "Orange", green: "Green" } as const;
-      toast(`Moved to ${deckName[newState]}`, {
-        description: newState === "green" ? "Next review in 5 minutes" : undefined,
-        duration: 1800,
-      });
-    }
     const patch = {
       state: newState,
       times_correct: newTimes,
@@ -361,6 +349,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     onCardReviewed?.(card.id, {
       state: newState,
       times_correct: newTimes,
+      ...srs,
       ...(changedAt ? { state_changed_at: changedAt } : {}),
     });
     persist(card.id, patch);
@@ -406,7 +395,9 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     }
 
     setBusy(true);
-    setExit(how);
+    // The card turns its new colour first, then leaves.
+    const turns = newState !== prevState ? 260 : 0;
+    window.setTimeout(() => setExit(how), turns);
     setChip({ key: Date.now(), word: card.word, from: prevState, to: newState, days: srs.interval_days, again: !correct });
     window.setTimeout(() => {
       setQueue(nextQueue);
@@ -418,13 +409,13 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
       setTyped("");
       setExit(null);
       setBusy(false);
-    }, 240);
+    }, turns + 240);
   };
 
   // Listening and typing cards grade themselves after a short pause; this keeps the latest grade.
   const gradeRef = useRef(grade);
   gradeRef.current = grade;
-  const gradeLater = (g: Grade, how: "left" | "right" | "up", ms: number) => {
+  const gradeLater = (g: Grade, how: "left" | "right", ms: number) => {
     window.setTimeout(() => gradeRef.current(g, how), ms);
   };
 
@@ -440,7 +431,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     setAnswer(null);
     setTyped("");
     setCards((prev) => prev.map((c) => (c.id === h.cardId ? { ...c, ...h.prev } : c)));
-    onCardReviewed?.(h.cardId, { state: (h.prev.state ?? "red") as DeckState, times_correct: h.prev.times_correct ?? 0 });
+    onCardReviewed?.(h.cardId, { ...h.prev, state: (h.prev.state ?? "red") as DeckState, times_correct: h.prev.times_correct ?? 0, state_changed_at: h.prev.state_changed_at ?? undefined });
     persist(h.cardId, h.prev as Record<string, unknown>);
   };
 
@@ -477,9 +468,9 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     const down: DeckState = prevState === "green" ? "orange" : "red";
     const now = new Date().toISOString();
     setCards((cs) => cs.map((c) => (c.id === current.id ? { ...c, state: down, state_changed_at: now } : c)));
-    onCardReviewed?.(current.id, { state: down, times_correct: current.times_correct ?? 0, state_changed_at: now });
+    onCardReviewed?.(current.id, { state: down, times_correct: current.times_correct ?? 0, next_review: new Date().toISOString().slice(0, 10), state_changed_at: now });
     persist(current.id, { state: down, next_review: new Date().toISOString().slice(0, 10), state_changed_at: now });
-    toast(`Moved back to ${down === "orange" ? "Learning" : "Unknown"}`);
+    toast(`It’s ${down} again`);
     setSheet(false);
     setQueue((q) => q.slice(1));
     setFlipped(false);
@@ -487,7 +478,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     setAnswer(null);
   };
 
-  // Keyboard: space/enter reveal, 1-2-3 (or arrows) grade, U undoes.
+  // Keyboard: space/enter reveal, 1-2 (or arrows) answer, U undoes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -499,13 +490,12 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
       if (!revealed) return;
       if (e.key === "1" || e.key === "ArrowLeft") grade("again", "left");
       else if (e.key === "2" || e.key === "ArrowRight") grade("good", "right");
-      else if (e.key === "3" || e.key === "ArrowUp") grade("easy", "up");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // Swipe: left = Again, right = Good, up = Easy, only once the card has been revealed.
+  // Swipe: left = Not yet, right = I know it, only once the card has been turned.
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (busy || kind !== "flip") return;
     if ((e.target as HTMLElement).closest("button")) return;
@@ -518,7 +508,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (Math.hypot(dx, dy) > 8) d.moved = true;
-    if (d.moved && revealed) setDrag({ dx, dy: Math.min(0, dy) });
+    if (d.moved && revealed) setDrag({ dx, dy: 0 });
   };
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
@@ -528,63 +518,43 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
     if (!d.moved) { reveal(); return; }
     if (!revealed) return;
     const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    if (dy < -90 && dy < -Math.abs(dx)) grade("easy", "up");
-    else if (dx > 90) grade("good", "right");
+    if (dx > 90) grade("good", "right");
     else if (dx < -90) grade("again", "left");
   };
 
-  // What happens next, for the fixed Good / Easy buttons, from the real ladder.
-  const previews = useMemo(() => {
-    if (!current) return null;
-    const prev = (current.state ?? "red") as DeckState;
-    const good = promote(prev, true);
-    const easy = promote(good, true);
-    // Red and orange words: say the colour the word turns ("5 min" under Easy and "1 day" under Good looked swapped).
-    const says = (to: DeckState) => (prev === "green" ? previewLabel(nextReviewInterval(current.interval_days, true, true, true)) : `turns ${to}`);
-    return {
-      good: says(good),
-      easy: says(easy),
-    };
-  }, [current]);
+  // What "I know it" does, from the real ladder. Kept still while the answered card changes colour.
+  const shown = useRef<{ from: DeckState; to: DeckState; says: string } | null>(null);
+  if (current && !busy) {
+    const from = (current.state ?? "red") as DeckState, to = promote(from, true);
+    shown.current = { from, to, says: from === "green" ? previewLabel(nextReviewInterval(current.interval_days, true, true, true)) : `turns ${to}` };
+  }
+  const next = shown.current;
 
   // ---------- finished ----------
   if (finished) {
     const left = cards.length - (sessionStart + SESSION_SIZE);
+    const turned = (to: DeckState) => new Set(stats.moved.filter((m) => m.from !== m.to && m.to === to).map((m) => m.id)).size;
+    const orange = turned("orange"), green = turned("green");
     return (
       <div className={cn("fcp", className)}>
         <div className="fcp-done">
-          <Trophy className="fcp-trophy" aria-hidden="true" />
-          <h2>Session done</h2>
-          <p>
-            {stats.total} words. {stats.first} right first time.{" "}
-            {stats.againCount === 0
-              ? "No misses."
-              : `${stats.againCount} ${stats.againCount === 1 ? "miss" : "misses"} came back and were fixed.`}
-          </p>
+          <img src={`/pets/cham-${green ? "green" : orange ? "orange" : (cards[0]?.state ?? "red")}.webp`} alt="" />
+          <h2>{orange || green ? [orange && `${orange} turned orange`, green && `${green} turned green`].filter(Boolean).join(", ") : "That’s it for now"}</h2>
+          <p>{stats.total === 1 ? "1 word" : `${stats.total} words`} practised</p>
           {stats.moved.length > 0 && (
             <ul className="fcp-moves">
-              {stats.moved.slice().reverse().map((m) => (
-                <li key={m.id}>
+              {stats.moved.slice().reverse().map((m, i) => (
+                <li key={`${m.id}${i}`}>
                   <span translate="no">{m.word}</span>
                   <span className="fcp-arrow">
-                    <Dot state={m.from} />→<Dot state={m.to} /> {previewLabel(m.days)}
+                    {m.from !== m.to && <><Dot state={m.from} />→</>}<Dot state={m.to} /> {previewLabel(m.days)}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-          <div className="fcp-btns">
-            {left > 0 && (
-              <Button variant="hero" className="flex-1" onClick={() => begin(sessionStart + SESSION_SIZE)}>
-                Next {Math.min(SESSION_SIZE, left)} words
-              </Button>
-            )}
-            <Button variant="outline" className="flex-1" onClick={() => begin(0)}>
-              Study again
-            </Button>
-          </div>
-          <Button variant="ghost" onClick={onClose}>Close</Button>
+          <button type="button" className="fcp-main" data-tour="review-close" onClick={onClose}>Back to my decks</button>
+          {left > 0 && <button type="button" className="fcp-more" onClick={() => begin(sessionStart + SESSION_SIZE)}>{Math.min(SESSION_SIZE, left)} more words</button>}
         </div>
       </div>
     );
@@ -597,7 +567,6 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
   const exitTransform =
     exit === "left" ? "translate(-130%, 0) rotate(-14deg)"
       : exit === "right" ? "translate(130%, 0) rotate(14deg)"
-      : exit === "up" ? "translate(0, -130%)"
       : undefined;
   const wrapStyle: CSSProperties = drag
     ? { transform: `translate(${drag.dx}px, ${drag.dy}px) rotate(${drag.dx / 18}deg)`, transition: "none" }
@@ -610,6 +579,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
       type="button"
       className={cn("fcp-snd", big && "big")}
       aria-label="Play pronunciation"
+      data-tour="flashcard-pronounce"
       onClick={(e) => { e.stopPropagation(); speak(learningWord, cardLang); }}
     >
       <Volume2 className={big ? "w-8 h-8" : "w-5 h-5"} />
@@ -619,24 +589,21 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
   const flipFace = current && (
     <>
       <div className="fcp-face">
-        <span className="fcp-lbl">{frontIsLearning ? "Learning language" : "Your language"}</span>
-        <p className="fcp-word" translate={frontIsLearning ? "no" : undefined} style={frontIsLearning ? { color: colour } : undefined}>
+        <p className="fcp-word" translate={frontIsLearning ? "no" : undefined}>
           {frontIsLearning ? learningWord : meaning || "—"}
         </p>
         {frontIsLearning && current.ipa && <p className="fcp-sub" translate="no">{current.ipa}</p>}
         {frontIsLearning && <SoundButton />}
-        <p className="fcp-hint">{frontIsLearning ? "Tap to reveal the meaning" : "Tap to reveal the word"}</p>
+        <p className="fcp-hint">{frontIsLearning ? "Tap to see the meaning" : "Tap to see the word"}</p>
       </div>
       <div className="fcp-face fcp-back">
-        <span className="fcp-lbl">{frontIsLearning ? "Your language" : "Learning language"}</span>
-        <p className="fcp-word" translate={frontIsLearning ? undefined : "no"} style={frontIsLearning ? undefined : { color: colour }}>
+        <p className="fcp-word" translate={frontIsLearning ? undefined : "no"}>
           {frontIsLearning ? meaning || "—" : learningWord}
         </p>
         {!frontIsLearning && current.ipa && <p className="fcp-sub" translate="no">{current.ipa}</p>}
         {!frontIsLearning && <SoundButton />}
         {current.context && (
           <>
-            <span className="fcp-divider" />
             <p className="fcp-ex" translate="no">
               {highlight(excerpt(current.context, learningWord), learningWord, colour)}
             </p>
@@ -653,7 +620,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
       <SoundButton big />
       <p className="fcp-hint">
         {answer
-          ? <span className="fcp-revealed" translate="no" style={{ color: colour }}>{learningWord}</span>
+          ? <span className="fcp-revealed" translate="no">{learningWord}</span>
           : "What does it mean?"}
       </p>
     </div>
@@ -672,7 +639,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
   return (
     <div className={cn("fcp", className)}>
       <div className="fcp-top">
-        <button type="button" className="fcp-ib" onClick={onClose} aria-label="Close">
+        <button type="button" className="fcp-ib" onClick={onClose} aria-label="Close" data-tour="review-close">
           <X className="w-5 h-5" />
         </button>
         <div className="fcp-segs" aria-hidden="true">
@@ -737,7 +704,7 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
           </label>
           {current && (current.state ?? "red") !== "red" && (
             <button type="button" className="fcp-linkbtn" onClick={moveBack}>
-              Too hard – move this word back a deck
+              Move this word back a colour
             </button>
           )}
         </div>
@@ -750,20 +717,19 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
         <span>{dirLabel}</span>
       </div>
 
-      <div className="fcp-stage">
+      <div className={cn("fcp-stage", queue.length > 1 && "pile")} style={{ "--deck": colour } as CSSProperties}>
         {chip && (
           <div key={chip.key} className="fcp-chip" aria-live="polite">
             <b translate="no">{chip.word}</b>
-            <Dot state={chip.from} />→<Dot state={chip.to} />
-            <span>{chip.again ? "back in a few cards" : `next ${previewLabel(chip.days)}`}</span>
+            {chip.from !== chip.to && <><Dot state={chip.from} />→</>}<Dot state={chip.to} />
+            <span>{chip.again ? "back in a few cards" : previewLabel(chip.days)}</span>
           </div>
         )}
 
         {kind === "flip" && revealed && (
           <>
-            <span className="fcp-swipe l" style={{ opacity: drag && drag.dx < 0 && Math.abs(drag.dx) > Math.abs(drag.dy) ? Math.min(1, -drag.dx / 90) : 0 }}>Don't know</span>
-            <span className="fcp-swipe r" style={{ opacity: drag && drag.dx > 0 && drag.dx > -drag.dy ? Math.min(1, drag.dx / 90) : 0 }}>Good</span>
-            <span className="fcp-swipe u" style={{ opacity: drag && -drag.dy > Math.abs(drag.dx) ? Math.min(1, -drag.dy / 90) : 0 }}>Easy</span>
+            <span className="fcp-swipe l" style={{ opacity: drag && drag.dx < 0 ? Math.min(1, -drag.dx / 90) : 0 }}>Not yet</span>
+            <span className="fcp-swipe r" style={{ opacity: drag && drag.dx > 0 ? Math.min(1, drag.dx / 90) : 0 }}>I know it</span>
           </>
         )}
 
@@ -832,23 +798,15 @@ export const FlashcardReview = ({ cards: initialCards, onClose, onCardReviewed, 
           </form>
         )}
 
-        {kind === "flip" && previews && (
-          <>
-            <div className={cn("fcp-grades", !revealed && "is-off")}>
-              <button type="button" onClick={() => grade("again", "left")} disabled={!revealed || busy}>
-                Don't know<small>see it again</small>
-              </button>
-              <button type="button" className="primary" onClick={() => grade("good", "right")} disabled={!revealed || busy}>
-                Good<small>{previews.good}</small>
-              </button>
-              <button type="button" onClick={() => grade("easy", "up")} disabled={!revealed || busy}>
-                Easy<small>{previews.easy}</small>
-              </button>
-            </div>
-            <p className="fcp-tip">
-              {revealed ? "Swipe: left Don't know · right Good · up Easy" : "Tap the card to reveal"}
-            </p>
-          </>
+        {kind === "flip" && next && (
+          <div className={cn("fcp-grades", !revealed && "is-off")}>
+            <button type="button" onClick={() => grade("again", "left")} disabled={!revealed || busy}>
+              Not yet<small>stays {next.from}</small>
+            </button>
+            <button type="button" className="primary" data-tour="flashcard-got-it" style={{ background: COLOUR[next.to] }} onClick={() => grade("good", "right")} disabled={!revealed || busy}>
+              I know it<small>{next.says}</small>
+            </button>
+          </div>
         )}
       </div>
     </div>
