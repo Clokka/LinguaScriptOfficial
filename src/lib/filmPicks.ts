@@ -36,6 +36,17 @@ export const fits = (f: Film) => Object.keys(LIKES).filter((k) => {
 });
 export const onNow = (f: Film) => [...(f.places?.stream ?? []), ...(f.places?.free ?? [])].filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i);
 
+/** One name for each service people pay for: "Disney Plus" and "Netflix Kids" are Disney+ and Netflix.
+ *  Channels you buy inside another service ("HBO Max Amazon Channel") don't count: you'd need both. */
+export function service(name: string): string {
+  if (/channel|premium$/i.test(name) && !/^(channel|youtube)/i.test(name)) return "";
+  const known: [RegExp, string][] = [[/^netflix/i, "Netflix"], [/^disney/i, "Disney+"], [/^(amazon )?prime video/i, "Prime Video"], [/^paramount/i, "Paramount+"], [/^now tv/i, "NOW"], [/^(hbo )?max\b|^hbo max/i, "HBO Max"], [/^apple tv( ?\+| plus)?$/i, "Apple TV+"]];
+  return known.find(([r]) => r.test(name))?.[1] ?? name;
+}
+export const isOn = (f: Film, s: string) => onNow(f).some((x) => service(x.name) === s);
+/** Where each language's own films are easiest to find. */
+export const HOME_LAND: Record<string, string> = { fr: "FR", ja: "JP", es: "ES", de: "DE", it: "IT", pt: "BR", ko: "KR" };
+
 export type Signals = { likes: string[]; saved: string[]; opened: string[]; hidden: string[] };
 /** What you chose counts most, then what you saved or opened, then what is popular and easy to find near you. */
 export function rank(list: Film[], known: Record<string, Film>, s: Signals): Film[] {

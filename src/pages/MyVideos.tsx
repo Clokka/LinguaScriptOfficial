@@ -1,5 +1,5 @@
 // /my-videos: carry on with your last video, see your others, or add one from YouTube.
-// Films to watch elsewhere (Netflix and so on) are on /discover. Calendar and quick settings: /my-videos/more.
+// Films to watch elsewhere (Netflix and so on) are on /discover. Languages: /profile. The black look: black.css.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
@@ -19,6 +19,7 @@ import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
 import { HomeworkCard } from "@/components/HomeworkCard";
 import { ProLockDialog } from "@/components/ProLockDialog";
 import "./discover.css";
+import "./black.css";
 
 type Video = { id: string; ytId: string | null; title: string; pic: string | null; at: number; long: number; watched: boolean };
 type Group = "all" | "easy" | "right";
@@ -188,25 +189,25 @@ export default function MyVideos() {
   const pic = top?.pic?.replace("/hqdefault.jpg", "/maxresdefault.jpg");
 
   return (
-    <div className="fh">
+    <div className="fh dk myv">
       <Seo title="My videos" description="Carry on with your videos, or add one from YouTube." path="/my-videos" />
       <ProLockDialog open={locked} onOpenChange={setLocked} />
-      <header className="nav"><Link to="/" className="logo" translate="no">LinguaScript</Link><FilmTopLinks />
-        <Link className="langpill" to="/my-videos/more?tab=settings" aria-label="Change your language" translate="no">{LANGS[lang] ?? getLanguageLabel(lang)}</Link></header>
+      <header className="top"><h1>My videos</h1><FilmTopLinks />
+        <Link className="langpill" to="/profile?open=languages" aria-label="Change your language" translate="no">{LANGS[lang] ?? getLanguageLabel(lang)}</Link></header>
       <main>
         {top ? (
-          <section className="ban mv ph-no-capture" key={top.id}>
-            {top.pic && <img className="bg" src={pic!} alt="" onError={(e) => { if (e.currentTarget.src !== top.pic) e.currentTarget.src = top.pic!; }} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 120 && e.currentTarget.src !== top.pic) e.currentTarget.src = top.pic!; }} />}
+          <section className="last ph-no-capture" key={top.id}>
+            <Link className="pic" to={link(top)} tabIndex={-1} aria-hidden>{top.pic && <img src={pic!} alt="" onError={(e) => { if (e.currentTarget.src !== top.pic) e.currentTarget.src = top.pic!; }} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 120 && e.currentTarget.src !== top.pic) e.currentTarget.src = top.pic!; }} />}
+              {top.watched && top.long > 0 && <i style={{ width: `${Math.min(100, (top.at / top.long) * 100)}%` }} />}</Link>
             {cross(top)}
-            {score[top.id] !== undefined && <span className="tag">You know {score[top.id]} of 20 words</span>}
-            <h1 translate="no">{top.title}</h1>
-            <p className="s">{left(top)}.{saved[top.id] ? ` You saved ${saved[top.id]} word${saved[top.id] === 1 ? "" : "s"}.` : ""}</p>
-            <div className="bt"><Link className="go" to={link(top)} onClick={() => track("video_carry_on", { language: lang, watched: top.watched })}>{!top.watched ? "Watch it" : left(top) === "Watched to the end" ? "Watch it again" : "Carry on"}</Link><Link className="b2" to="/flashcards">Practise words</Link></div>
+            <div className="tx"><h2 translate="no">{top.title}</h2>
+              <p>{left(top)}.{saved[top.id] ? ` You saved ${saved[top.id]} word${saved[top.id] === 1 ? "" : "s"}.` : ""}{score[top.id] !== undefined ? ` You know ${score[top.id]} of 20 words.` : ""}</p>
+              <div className="bt"><Link className="go" to={link(top)} onClick={() => track("video_carry_on", { language: lang, watched: top.watched })}>{!top.watched ? "Watch it" : left(top) === "Watched to the end" ? "Watch it again" : "Carry on"}</Link><Link className="b2" to="/flashcards">Practise words</Link></div></div>
           </section>
         ) : (
-          <section className="ban mv">
-            {videos ? <><h1>Paste your first video</h1><p className="s">Any YouTube video in the language you’re learning.</p>{adder}</>
-              : <h1>{failed ? "Your videos didn’t load" : "Finding your videos…"}</h1>}
+          <section className="last none">
+            {videos ? <><img src="/brand/chameleon-side.webp" alt="" /><h2>Add your first video</h2><p>Any YouTube video in the language you’re learning.</p>{adder}</>
+              : <h2>{failed ? "Your videos didn’t load" : "Finding your videos…"}</h2>}
             {failed && !videos && <div className="bt"><button className="go" onClick={() => void load()}>Try again</button></div>}
           </section>
         )}
@@ -223,8 +224,8 @@ export default function MyVideos() {
         </>}
         {more.length > 0 && <section className="s1"><h2>Try one of ours</h2><div className="vids">{more.map((v) => card(v, false))}</div></section>}
 
-        <section className="end"><div><h2>Want a film instead?</h2><p>See films and series at your level.</p></div><Link className="b2" to="/discover">Find a film</Link></section>
-        <div className="links"><Link to="/my-videos/more?tab=calendar">Calendar</Link><Link to="/my-videos/more?tab=settings">Settings</Link>{videos?.some((v) => v.watched) && <button onClick={() => setBin(true)}>Delete my watch history</button>}</div>
+        <section className="end"><div><h2>Want a film?</h2><p>See films and series at your level.</p></div><Link className="b2" to="/discover">Find a film</Link></section>
+        <div className="links">{videos?.some((v) => v.watched) && <button onClick={() => setBin(true)}>Delete my watch history</button>}</div>
       </main>
 
       <dialog ref={box} aria-label="Delete" onClose={() => setBin(false)}>

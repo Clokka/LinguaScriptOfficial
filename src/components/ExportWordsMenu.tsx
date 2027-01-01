@@ -45,7 +45,7 @@ function download(name: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function ExportWordsMenu({ user, language, filter }: { user: User | null; language: string; filter: Filter }) {
+export function ExportWordsMenu({ user, language, filter, className = "gap-2 rounded-full", plain }: { user: User | null; language: string; filter: Filter; className?: string; plain?: boolean }) {
   const [busy, setBusy] = useState(false);
   const label = filter === "all" ? "all" : filter;
 
@@ -75,9 +75,9 @@ export function ExportWordsMenu({ user, language, filter }: { user: User | null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="gap-2 rounded-full" disabled={busy}>
+        {plain ? <button type="button" className={className} disabled={busy}>{busy ? "Exporting…" : "Export"}</button> : <Button variant="outline" className={className} disabled={busy}>
           <Download className="w-4 h-4" /> {busy ? "Exporting…" : "Export"}
-        </Button>
+        </Button>}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">

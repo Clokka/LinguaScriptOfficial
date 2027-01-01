@@ -1,7 +1,7 @@
 // /discover: find a film or series at your level, and where to watch it.
 // The list and levels are ours (public/brand/film-picks.json), covers and places come from the `films`
 // edge function (TMDB, JustWatch), and the order comes from src/lib/filmPicks.ts.
-// Your own videos live at /my-videos; the calendar and quick settings at /my-videos/more.
+// Your own videos live at /my-videos; languages are on /profile.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -12,8 +12,9 @@ import { track } from "@/lib/analytics";
 import { Seo } from "@/components/Seo";
 import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
 import { HomeworkCard } from "@/components/HomeworkCard";
-import { COUNTRIES, fits, FROM_HOBBY, LANGS, LEVELS, LIKES, onNow, rank, type Film, type Level, type Place, type Places } from "@/lib/filmPicks";
+import { COUNTRIES, fits, FROM_HOBBY, HOME_LAND, isOn, LANGS, LEVELS, LIKES, onNow, rank, service, type Film, type Level, type Place, type Places } from "@/lib/filmPicks";
 import "./discover.css";
+import "./black.css";
 
 const API = `${import.meta.env.VITE_SUPABASE_URL || "https://wxlvxkeqhdlknthmliql.supabase.co"}/functions/v1/films`;
 const LEVEL_NAME: Record<Level, string> = { b: "beginner", i: "intermediate", a: "advanced" };
@@ -85,6 +86,7 @@ export default function Discover() {
   const [lang, setLang] = useState(() => { const l = q.get("lang"); return has(LANGS, l) ? l : has(LANGS, mine) ? mine : has(LANGS, read("lang", "")) ? read("lang", "fr") : "fr"; });
   const [level, setLevel] = useKept<Level>("level", () => has(LEVELS, q.get("level")) ? (q.get("level") as Level) : (has(LEVELS, read("level", "")) ? read<Level>("level", "i") : "i"));
   const [land, setLand] = useKept("land", () => { const c = read("land", ""), b = (navigator.language.split("-")[1] || "").toUpperCase(); return has(COUNTRIES, c) ? c : has(COUNTRIES, b) ? b : "GB"; });
+  const [svc, setSvc] = useKept("service", () => { const v = read<unknown>("service", ""); return typeof v === "string" ? v.slice(0, 40) : ""; }); // "Disney+", or "" for all
   const [likes, setLikes] = useKept("likes", () => list("likes").filter((x) => has(LIKES, x)));
   const [saved, setSaved] = useKept("saved", () => list("saved"));
   const [opened, setOpened] = useKept("opened", () => list("opened"));
@@ -138,24 +140,47 @@ export default function Discover() {
     return () => { on = false; };
   }, [picks, lang, land, level, ask]);
   useEffect(() => { if (all) void ask(lang, land, "grid=1"); }, [all, lang, land, ask]);
+  // You chose a service: also ask what it has where the language is from, for the "Only in France" row.
+  const home = svc && HOME_LAND[lang] !== land ? HOME_LAND[lang] : undefined;
+  useEffect(() => {
+    if (!home) return;
+    let on = true;
+    (async () => { for (const what of ["trending=1", "known=1", `level=${LEVEL_NAME[level]}`]) if (on) await ask(lang, home, what); })();
+    return () => { on = false; };
+  }, [home, lang, level, ask]);
 
   // Every title we know about in this language, by one key.
-  const { fifty, known, trend, by } = useMemo(() => {
+  const { fifty, known, trend, by, abroad } = useMemo(() => {
     const at = (what: string) => got[`${land}|${lang}|${what}`] ?? [];
     const live = new Map([...at("grid=1"), ...at("level=beginner"), ...at("level=intermediate"), ...at("level=advanced")].map((r) => [r.native, r]));
     const add = (f: Film): Film => { const x = one[`${land}|${f.key}`]; return x ? { ...f, id: x.id, poster: f.poster || x.poster, backdrop: f.backdrop || x.backdrop, places: x.places, watchLink: x.watchLink, genres: x.genres, words: x.words } : f; };
     const fifty = (picks?.[lang] ?? []).map(([t, e, y, k, l, home, w], i): Film => { const r = live.get(t); return add({ key: `${lang}:${t}`, t, e, y, k, l, home, w, c: COL[i % 4], id: r?.id, poster: r?.poster, backdrop: r?.backdrop, pop: r?.pop, genres: r?.genres, words: r?.words, places: r?.places, watchLink: r?.watchLink }); });
     const other = (rows: Raw[], from: "known" | "trend") => rows.map((r, i): Film => add({ ...r, key: `${lang}:${r.kind}:${r.id}`, t: r.native, e: r.english, y: r.year, k: r.kind, l: null, from, c: COL[i % 4] }));
     const known = other(at("known=1"), "known"), trend = other(at("trending=1"), "trend");
-    return { fifty, known, trend, by: Object.fromEntries([...trend, ...known, ...fifty].map((f) => [f.key, f])) as Record<string, Film> };
-  }, [picks, got, one, lang, land]);
+    const away = home ? [["trend", "trending=1"], ["known", "known=1"]].flatMap(([from, what]) => (got[`${home}|${lang}|${what}`] ?? []).map((r, i): Film => ({ ...r, key: `${lang}:${r.kind}:${r.id}`, t: r.native, e: r.english, y: r.year, k: r.kind, l: null, from: from as "known" | "trend", c: COL[i % 4] }))) : [];
+    const picked = home ? Object.values(LEVEL_NAME).flatMap((n) => got[`${home}|${lang}|level=${n}`] ?? []).map((r) => ({ key: `${lang}:${r.native}`, places: r.places })) : [];
+    // Its places are the other country's, so the pop-up has to look up yours: leave them out here.
+    const by = Object.fromEntries([...away.map((f) => add({ ...f, places: undefined, watchLink: undefined })), ...trend, ...known, ...fifty].map((f) => [f.key, f])) as Record<string, Film>;
+    const abroad = [...away, ...picked].filter((f) => isOn(f as Film, svc)).map((f) => f.key).filter((k, i, a) => a.indexOf(k) === i && by[k] && !isOn(by[k], svc));
+    return { fifty, known, trend, by, abroad };
+  }, [picks, got, one, lang, land, home, svc]);
 
   const signals = useMemo(() => ({ likes, saved, opened, hidden }), [likes, saved, opened, hidden]);
   const at = (l: Level) => rank(fifty.filter((f) => f.home && f.l === l), by, signals);
   const me = fifty.length ? at(level) : rank([...known, ...trend], by, signals);
   const show = (f: Film) => !hidden.includes(f.key);
   const usual = !likes.length ? fifty.find((f) => f.t === FIRST[lang]?.["bia".indexOf(level)] && show(f)) : undefined;
-  const h: Film | undefined = by[hero] ?? usual ?? me[0];
+  // The services that have something here: the big three first, then the ones with the most films.
+  const everything = useMemo(() => [...fifty, ...known, ...trend].filter((f, i, a) => a.findIndex((x) => x.key === f.key || (!!x.id && x.id === f.id && x.k === f.k)) === i), [fifty, known, trend]);
+  const services = useMemo(() => {
+    const n: Record<string, number> = {};
+    for (const f of everything) for (const x of new Set(onNow(f).map((p) => service(p.name)))) if (x) n[x] = (n[x] ?? 0) + 1;
+    const big = ["Netflix", "Disney+", "Prime Video"].filter((x) => n[x]);
+    return [...big, ...Object.keys(n).filter((x) => !big.includes(x) && n[x] > 1).sort((a, b) => n[b] - n[a])].slice(0, 9);
+  }, [everything]);
+  const onIt = svc ? [...rank(everything.filter((f) => f.l === level && isOn(f, svc)), by, signals), ...rank(everything.filter((f) => f.l !== level && isOn(f, svc)), by, signals)].filter(show) : [];
+  const waiting = ["known=1", "trending=1"].some((x) => !got[`${land}|${lang}|${x}`]);
+  const h: Film | undefined = by[hero] ?? onIt[0] ?? usual ?? me[0];
   const n = "bia".indexOf(level), easier = "bia"[n - 1] as Level | undefined, harder = "bia"[n + 1] as Level | undefined;
   const mineList = saved.map((k) => by[k]).filter(Boolean);
 
@@ -196,7 +221,7 @@ export default function Discover() {
     return <Navigate to={`/my-videos/more${location.search}`} state={location.state} replace />;
 
   const signup = "/auth?mode=signup";
-  const land_ = (id: string) => <select id={id} value={land} onChange={(e) => setLand(e.target.value)}>{Object.entries(COUNTRIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>;
+  const land_ = (id: string) => <select id={id} aria-label="Your country" value={land} onChange={(e) => { setLand(e.target.value); setHero(""); }}>{Object.entries(COUNTRIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>;
   const chip = (x: Place, film: Film, how: string) => {
     const to = placeLink(x.name, film), logo = image(x.logo, "w92"), inside = <>{logo && <img src={logo} alt="" />}{x.name}</>;
     return to ? <a key={x.name} href={to} target="_blank" rel="noopener noreferrer" onClick={() => track("film_place_clicked", { ...about(film), place: x.name, how, country: COUNTRIES[land] })}>{inside}</a> : <span key={x.name}>{inside}</span>;
@@ -225,11 +250,17 @@ export default function Discover() {
 
         {fifty.length > 0 && <div className="tabs" role="group" aria-label="Your level">
           {(Object.keys(LEVELS) as Level[]).map((l) => <button key={l} aria-pressed={l === level} onClick={() => { setLevel(l); setHero(""); track("film_taste_changed", { level: LEVELS[l] }); }}>{LEVELS[l]}</button>)}
-          <button className="any" onClick={() => { const o = me.filter((x) => x.key !== h?.key); if (o.length) { setHero(o[Math.floor(Math.random() * o.length)].key); top(); } }}>Surprise me</button></div>}
+          <button className="any" onClick={() => { const o = (onIt.length ? onIt : me).filter((x) => x.key !== h?.key); if (o.length) { setHero(o[Math.floor(Math.random() * o.length)].key); top(); } }}>Surprise me</button></div>}
+        {(services.length > 0 || svc) && <><div className="svc"><b>Where do you watch?</b>{land_("land-top")}</div><div className="likes" role="group" aria-label="Where you watch">
+          {[...new Set([...services, ...(svc ? [svc] : [])])].map((x) => <button key={x} aria-pressed={svc === x} translate="no" onClick={() => { if (svc !== x) track("film_taste_changed", { service: x, country: COUNTRIES[land] }); setSvc(svc === x ? "" : x); setHero(""); }}>{x}</button>)}</div></>}
         <div className="likes" role="group" aria-label="What you like"><b>I like</b>
           {Object.entries(LIKES).map(([k, v]) => <button key={k} aria-pressed={likes.includes(k)} onClick={() => { if (!likes.includes(k)) track("film_taste_changed", { likes: v[0] }); setLikes((x) => flip(x, k).slice(-3)); setHero(""); }}>{v[0]}</button>)}</div>
         {user && <div className="hw"><HomeworkCard /></div>}
 
+        {svc && (onIt.length > 0
+          ? <Row title={<><span translate="no">{svc}</span> in {inCountry(land)}</>} films={onIt} onOpen={open} sub={`Look for ${LANGS[lang]} in the audio menu`} />
+          : <p className="say">{waiting ? "Looking…" : `We can’t find anything on ${svc} in ${inCountry(land)} yet. Try another one.`}</p>)}
+        {svc && home && <Row title={`Only in ${inCountry(home)}`} films={abroad.map((k) => by[k]).filter(show)} onOpen={open} sub={`These are on ${svc} there, not in ${inCountry(land)}`} />}
         <Row title="For you" films={me} onOpen={open} sub={`${fifty.length ? `${LEVELS[level]}, ` : ""}${likes.length ? `with ${likes.map((x) => LIKES[x][0].toLowerCase()).join(" and ")} first` : "most popular first"}`} />
         <Row title="My list" films={mineList} onOpen={open} />
         <Row title={<>Films you may know, in <span translate="no">{LANGS[lang]}</span></>} films={known.filter(show)} onOpen={open} sub="You know the story, so it’s easier to follow" />
@@ -249,6 +280,7 @@ export default function Discover() {
         {f && <><button className="x" aria-label="Close" onClick={() => setOpenKey("")}>×</button><div className="dl">
           <div className="dh"><Poster f={f} /><div className="tx"><h2 lang={lang} translate="no">{f.t}</h2><p className="q">{say(f)}.</p><p>{[f.l && LEVELS[f.l], f.k === "tv" ? "Series" : "Film", f.y].filter(Boolean).join(" · ")}</p>{(f.home === 0 || f.key === "fr:Lupin") && <p className="q">Check the age rating.</p>}</div></div>
           <label className="land">Where to watch in {land_("land")}</label>
+          {home && abroad.includes(f.key) && <p className="q">It’s on {svc} in {inCountry(home)}.</p>}
           {f.original && f.original !== lang && !(lang === "zh" && f.original === "cn") && <p className="q">Look for {LANGS[lang]} in the audio menu. Not every service has it.</p>}
           {f.places ? ((["stream", "free", "rent", "buy"] as const).some((k) => f.places![k]?.length)
             ? ([["Watch with a plan", "stream"], ["Free", "free"], ["Rent", "rent"], ["Buy", "buy"]] as const).map(([t, k]) => f.places![k]?.length ? <div className="pl" key={k}><h3>{t}</h3><div>{f.places![k].map((x) => chip(x, f, t))}</div></div> : null)

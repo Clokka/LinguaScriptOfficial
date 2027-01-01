@@ -45,7 +45,7 @@ async function toDataUrl(file: File, max = 1600): Promise<string> {
 }
 
 /** `row`: a plain list row for the black Words page. */
-export function ScanPageButton({ onSaved, className, row }: { onSaved?: () => void; className?: string; row?: boolean }) {
+export function ScanPageButton({ onSaved, className, row, plain }: { onSaved?: () => void; className?: string; row?: boolean; plain?: boolean }) {
   const { user } = useAuth();
   const { award } = useXp();
   const { learningLanguage } = useLanguage();
@@ -112,7 +112,7 @@ export function ScanPageButton({ onSaved, className, row }: { onSaved?: () => vo
 
   return (
     <>
-      {row ? <button type="button" onClick={pick}><span>Scan a page</span></button> : <Button variant="outline" onClick={pick} className={className}>
+      {row ? <button type="button" onClick={pick}><span>Scan a page</span></button> : plain ? <button type="button" className={className} aria-label="Scan a page" onClick={pick}>Scan</button> : <Button variant="outline" onClick={pick} className={className}>
         <Camera className="w-4 h-4 mr-2" /> Scan a page
       </Button>}
       <input

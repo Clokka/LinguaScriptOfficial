@@ -186,3 +186,5 @@ Black is the main look again. `/discover` has it first; other pages follow once 
 - You answer first, then you see what your friends said.
 - Progress shows only for people with "Public account" on. Videos are never shown.
 - One friends_home() call loads the page. The tables can't be read directly.
+
+**My videos and All my words (1 Jan 2027).** Also black. My videos is `fh dk myv`, All my words is `fh dk bk`; styles at the end of `src/pages/black.css`. Every page in the bottom menu is now black.
