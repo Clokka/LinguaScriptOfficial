@@ -51,6 +51,9 @@ const Flashcards = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeDeck, setActiveDeck] = useState<DeckKey | null>(null);
   const [reviewCards, setReviewCards] = useState<SavedWord[]>([]);
+  // How many words each deck won in the session that just closed: the decks show it as "+3".
+  const [gained, setGained] = useState<Partial<Record<DeckKey, number>>>({});
+  const before = useRef<Record<DeckKey, number> | null>(null);
 
   // True once cards came from the database (not just the on-device cache).
   const freshCards = useRef(false);
@@ -328,15 +331,22 @@ const Flashcards = () => {
   }));
 
   if (activeDeck && flashcardData.length > 0) {
+    before.current ??= { ...counts };
     return (
-      <div className="min-h-screen bg-background px-4 py-8">
+      <div className="min-h-screen px-4 py-5" style={{ background: "#09090B" }}>
         <FlashcardReview
           cards={flashcardData}
           onCardReviewed={(id, patch) => {
             setAllCards((prev) => prev.map((card) => (card.id === id ? { ...card, ...patch } : card)));
             setReviewCards((prev) => prev.map((card) => (card.id === id ? { ...card, ...patch } : card)));
           }}
-          onClose={() => { setActiveDeck(null); setReviewCards([]); }}
+          onClose={() => {
+            const was = before.current;
+            before.current = null;
+            if (was) setGained({ red: counts.red - was.red, orange: counts.orange - was.orange, green: counts.green - was.green });
+            setActiveDeck(null); setReviewCards([]);
+            window.scrollTo(0, 0);
+          }}
         />
       </div>
     );
@@ -344,7 +354,7 @@ const Flashcards = () => {
 
   return (
     <WordsHome
-      cards={allCards} counts={counts} lang={(learningLanguage || "fr").toLowerCase()} signedIn={!!user}
+      cards={allCards} gained={gained} lang={(learningLanguage || "fr").toLowerCase()} signedIn={!!user}
       loading={loading} error={loadError} refresh={() => fetchCards(false)} openDeck={openDeck}
       startWith={(cards) => { setReviewCards(tourActive ? cards.slice(0, 1) : cards); setActiveDeck((cards[0]?.state ?? "red") as DeckKey); }}
     />

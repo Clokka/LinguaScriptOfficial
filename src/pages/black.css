@@ -186,3 +186,31 @@
 .bk .wl-big button.wl-add{background:#2B2B30;color:#fff}.bk .wl-add:disabled{opacity:.5}
 .bk .wl-on{width:28px;height:28px;margin:0 6px;color:#09090B}.bk .wl-on svg{width:17px;height:17px;stroke-width:4}
 .bk .wl-src{font-size:13px;margin:16px 2px 0}
+
+/* Words: the three big decks (WordsHome.tsx) and one deck's own page (Vocabulary.tsx ?deck=red) */
+.bk .dck,.bk .dtop{color:#14070A}
+.bk .red.dck,.bk .red.dtop{background:#FF3B30}.bk .orange.dck,.bk .orange.dtop{background:#FF8A00}.bk .green.dck,.bk .green.dtop{background:#34C759}
+.bk .dck{position:relative;min-height:166px;border-radius:30px;padding:17px 18px 15px 20px;margin-bottom:12px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;gap:6px 10px}
+.bk .dck.up{margin-top:72px}
+.bk .dck .him{position:absolute;right:16px;bottom:calc(100% - 8px);width:138px;height:auto;pointer-events:none}
+.bk .dck .all{position:absolute;inset:0;border:0;border-radius:inherit;background:none;cursor:pointer}
+.bk .dck h2{font-size:25px;font-weight:900;line-height:1.1}
+.bk .dck h2,.bk .dck .wds,.bk .dck .num,.bk .dck em{pointer-events:none;position:relative}
+.bk .dck .wds{justify-self:end;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.bk .dck .wds span{background:#ffffffe8;color:#12261A;border-radius:12px;padding:4px 11px;font-weight:900;font-size:17px}
+.bk .dck .num{align-self:end;font-size:62px;font-weight:900;line-height:.95;letter-spacing:-.03em;white-space:nowrap}
+.bk .dck .num i{display:inline-block;vertical-align:top;margin-left:8px;background:#fff;color:#09090B;border-radius:99px;padding:5px 11px;font-size:18px;line-height:1.2;letter-spacing:0;font-style:normal;animation:bk-won .7s .25s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes bk-won{from{transform:translateY(-26px) scale(.3);opacity:0}}
+.bk .dck .go{position:relative;box-shadow:none;align-self:end;justify-self:end;min-height:50px;border:0;border-radius:99px;background:#09090B;color:#fff;font-weight:900;font-size:17px;padding:0 14px 0 20px;display:inline-flex;align-items:center;gap:3px}
+.bk .dck .go svg{width:21px;height:21px;stroke-width:3}.bk .dck .go:disabled{opacity:.7}
+.bk .dck em{align-self:end;justify-self:end;font-style:normal;font-weight:900;padding:12px 2px}
+.bk .dks{margin-bottom:16px}
+.bk .dtop{margin:0 -16px 20px;padding:18px 20px 20px;border-radius:0 0 34px 34px}
+.bk .dtop a{width:46px;height:46px;border-radius:50%;background:#09090B;color:#fff;display:grid;place-items:center}.bk .dtop a svg{width:24px;height:24px;stroke-width:3}
+.bk .dtop h1{font-size:30px;font-weight:900;line-height:1;margin-top:16px}.bk .dtop b{display:block;font-size:76px;font-weight:900;line-height:1;letter-spacing:-.03em}.bk .dtop p{font-weight:900}
+.bk .wl .ln{font-size:15px;margin-top:2px}
+@media(min-width:700px){.bk .dtop{margin:18px 0 20px;border-radius:34px}}
+@media(min-width:900px){.bk .dks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding-top:72px}.bk .dck{min-height:250px;margin:0}.bk .dck.up{margin-top:0}}
+@media(prefers-reduced-motion:reduce){.bk .dck .num i{animation:none}}
+.bk .dck .go{white-space:nowrap}
+@media(max-width:359px){.bk .dck .wds span+span{display:none}}

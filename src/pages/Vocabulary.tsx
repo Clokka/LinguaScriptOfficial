@@ -1,10 +1,9 @@
-// /vocabulary: every word you've saved in this language, in the black look (src/pages/black.css).
+// /vocabulary: every word you've saved in this language. ?deck=red (orange, green) is one deck, with its colour on top.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Search, Volume2 } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronLeft, Search, Volume2 } from "lucide-react";
 import { Seo } from "@/components/Seo";
 import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
-import { WordTabs } from "@/components/WordTabs";
 import { ExportWordsMenu } from "@/components/ExportWordsMenu";
 import { ScanPageButton } from "@/components/ScanPageButton";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,6 +24,7 @@ interface DeckWord {
   state: DeckState;
   state_changed_at?: string | null;
   created_at?: string | null;
+  context?: string | null;
   lemma?: string | null;
   lemma_translation?: string | null;
   is_inflected?: boolean | null;
@@ -45,7 +45,10 @@ function byBase(rows: DeckWord[]): DeckWord[] {
 const DECKS: [DeckState, string, string][] = [["red", "New", "#FF3B30"], ["orange", "Learning", "#FF8A00"], ["green", "Known", "#34C759"]];
 const HEX = Object.fromEntries(DECKS.map(([k, , c]) => [k, c])) as Record<DeckState, string>;
 const NAME = Object.fromEntries(DECKS.map(([k, t]) => [k, t])) as Record<DeckState, string>;
+const ABOUT: Record<DeckState, string> = { red: "words you just saved", orange: "words you’re practising", green: "words you know" };
 const PAGE = 120;
+/** The line a word was saved in, when it is a whole, short one. */
+const lineOf = (w: DeckWord) => { const t = (w.context || "").trim(); return /[.!?…»”"。！？]$/.test(t) && t.length <= 70 && t.length > w.word.length + 2 ? t : ""; };
 
 export default function Vocabulary() {
   const navigate = useNavigate();
@@ -54,7 +57,8 @@ export default function Vocabulary() {
 
   const [words, setWords] = useState<DeckWord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | DeckState>("all");
+  const [params] = useSearchParams();
+  const filter = (DECKS.find(([k]) => k === params.get("deck"))?.[0] ?? "all") as "all" | DeckState;
   const [search, setSearch] = useState("");
   const tried = useRef(new Set<string>());
   const [nonce, setNonce] = useState(0);
@@ -85,6 +89,7 @@ export default function Vocabulary() {
             id: g.id,
             word: g.word,
             translation: g.translation,
+            context: g.context,
             state: "red",
           }));
         if (alive) {
@@ -103,7 +108,7 @@ export default function Vocabulary() {
       while (true) {
         const { data, error } = await supabase
           .from("saved_words")
-          .select("id, word, translation, state, state_changed_at, created_at, lemma, lemma_translation, is_inflected")
+          .select("id, word, translation, state, state_changed_at, created_at, context, lemma, lemma_translation, is_inflected")
           .eq("user_id", user.id)
           .eq("language", lang)
           .order("created_at", { ascending: false })
@@ -173,12 +178,9 @@ export default function Vocabulary() {
     <div className="fh dk bk">
       <Seo title="All my words" description="Every word you’ve saved." path="/vocabulary" noindex />
       <main className="in">
-        <div className="hd"><h1>Your words</h1><FilmTopLinks /><Link className="pill" to="/profile?open=languages" translate="no">{ownName(lang)}</Link></div>
-        <WordTabs />
-        <div className="n3 tall" role="group" aria-label="Show only">
-          {DECKS.map(([k, t, c]) => <button key={k} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? "all" : k)}><b style={{ color: c }}>{countsReady ? counts[k].toLocaleString() : "–"}</b>{t}</button>)}
-        </div>
-        <button className="big" style={{ marginBottom: 18 }} onClick={() => navigate("/flashcards")}>Practise</button>
+        {filter === "all" ? <div className="hd"><Link className="pill bkb" to="/flashcards" aria-label="Back to my decks"><ChevronLeft aria-hidden /></Link><h1>All my words</h1><FilmTopLinks /><Link className="pill" to="/profile?open=languages" translate="no">{ownName(lang)}</Link></div>
+          : <header className={`dtop ${filter}`}><Link to="/flashcards" aria-label="Back to my decks"><ChevronLeft aria-hidden /></Link><h1>{NAME[filter]}</h1><b>{countsReady ? counts[filter].toLocaleString() : "–"}</b><p>{ABOUT[filter]}</p></header>}
+        {filter !== "all" && counts[filter] > 0 && <button className="big" style={{ marginBottom: 18 }} onClick={() => navigate(`/flashcards?go=${filter}`)}>{{ red: "Learn", orange: "Practise", green: "Check" }[filter]}</button>}
         <div className="find">
           <label className="pill"><Search aria-hidden /><input type="search" aria-label="Find a word" placeholder="Find a word" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
           <ScanPageButton className="pill" plain onSaved={() => setNonce((n) => n + 1)} />
@@ -186,12 +188,12 @@ export default function Vocabulary() {
         </div>
         {failed ? <div className="cd" role="alert"><h2>Your words didn’t load</h2><p className="sb">Check your internet, then try again.</p><button className="pill" style={{ marginTop: 12 }} onClick={() => { setFailed(false); setLoading(true); setNonce((n) => n + 1); }}>Try again</button></div>
           : loading ? <p className="sb" role="status">Getting your words…</p>
-          : filtered.length === 0 ? <div className="cd"><h2>{search || filter !== "all" ? "Nothing here" : "No words yet"}</h2><p className="sb">{search ? "Try another word." : "Tap a word in a film or a video to save it, or pick some in Lists."}</p></div>
-          : <><p className="sb" style={{ margin: "0 2px 8px" }}>{filter === "all" ? `${total.toLocaleString()} words` : `${NAME[filter]}: ${filtered.length.toLocaleString()}`}</p>
+          : filtered.length === 0 ? <div className="cd"><h2>{search || filter !== "all" ? "Nothing here yet" : "No words yet"}</h2><p className="sb">{search ? "Try another word." : "Tap a word in a film or a video to save it, or pick some in Lists."}</p></div>
+          : <>{filter === "all" && <p className="sb" style={{ margin: "0 2px 8px" }}>{total.toLocaleString()} words</p>}
             <ul className="cd wl">
               {filtered.slice(0, shown).map((w) => (
-                <li key={w.id}><i style={{ background: HEX[w.state] }} title={NAME[w.state]} />
-                  <div><b lang={lang} translate="no">{w.word}</b>{w.translation && <p className="sb">{w.translation}</p>}</div>
+                <li key={w.id}>{filter === "all" && <i style={{ background: HEX[w.state] }} title={NAME[w.state]} />}
+                  <div><b lang={lang} translate="no">{w.word}</b>{w.translation && <p className="sb">{w.translation}</p>}{lineOf(w) && <p className="ln" lang={lang} translate="no">{lineOf(w)}</p>}</div>
                   <button aria-label={`Hear ${w.word}`} onClick={() => speak(w.word, learningLanguage)}><Volume2 aria-hidden /></button></li>))}
             </ul>
             {left > 0 && <button className="big wh" onClick={() => setShown((n) => n + PAGE * 2)}>Show more ({left.toLocaleString()} left)</button>}</>}
