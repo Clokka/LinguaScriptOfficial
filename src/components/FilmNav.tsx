@@ -9,10 +9,10 @@ const LINKS = [
   { to: "/friends", label: "Friends" },
   { to: "/profile", label: "Me" },
 ];
-// "All my words" belongs to Words.
+// Mine and Lists belong to Words.
 const Items = () => {
   const here = useLocation().pathname;
-  return <>{LINKS.map((l) => <NavLink key={l.to} to={l.to} end className={({ isActive }) => (isActive || (l.to === "/flashcards" && here === "/vocabulary") ? "active" : undefined)}>{l.label}</NavLink>)}</>;
+  return <>{LINKS.map((l) => <NavLink key={l.to} to={l.to} end className={({ isActive }) => (isActive || (l.to === "/flashcards" && (here === "/vocabulary" || here === "/lists")) ? "active" : undefined)}>{l.label}</NavLink>)}</>;
 };
 
 export const FilmTopLinks = () => <nav className="toplinks" aria-label="Main"><Items /></nav>;

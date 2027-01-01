@@ -1,9 +1,10 @@
 // /vocabulary: every word you've saved in this language, in the black look (src/pages/black.css).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, Search, Volume2 } from "lucide-react";
+import { Search, Volume2 } from "lucide-react";
 import { Seo } from "@/components/Seo";
 import { FilmTabs, FilmTopLinks } from "@/components/FilmNav";
+import { WordTabs } from "@/components/WordTabs";
 import { ExportWordsMenu } from "@/components/ExportWordsMenu";
 import { ScanPageButton } from "@/components/ScanPageButton";
 import { supabase } from "@/integrations/supabase/client";
@@ -159,7 +160,8 @@ export default function Vocabulary() {
     <div className="fh dk bk">
       <Seo title="All my words" description="Every word you’ve saved." path="/vocabulary" noindex />
       <main className="in">
-        <div className="hd"><button className="pill bkb" aria-label="Back" onClick={() => navigate("/flashcards")}><ChevronLeft aria-hidden /></button><h1>All my words</h1><FilmTopLinks /><Link className="pill" to="/profile?open=languages" translate="no">{ownName(lang)}</Link></div>
+        <div className="hd"><h1>Your words</h1><FilmTopLinks /><Link className="pill" to="/profile?open=languages" translate="no">{ownName(lang)}</Link></div>
+        <WordTabs />
         <div className="n3 tall" role="group" aria-label="Show only">
           {DECKS.map(([k, t, c]) => <button key={k} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? "all" : k)}><b style={{ color: c }}>{countsReady ? counts[k].toLocaleString() : "–"}</b>{t}</button>)}
         </div>
@@ -171,7 +173,7 @@ export default function Vocabulary() {
         </div>
         {failed ? <div className="cd" role="alert"><h2>Your words didn’t load</h2><p className="sb">Check your internet, then try again.</p><button className="pill" style={{ marginTop: 12 }} onClick={() => { setFailed(false); setLoading(true); setNonce((n) => n + 1); }}>Try again</button></div>
           : loading ? <p className="sb" role="status">Getting your words…</p>
-          : filtered.length === 0 ? <div className="cd"><h2>{search || filter !== "all" ? "Nothing here" : "No words yet"}</h2><p className="sb">{search ? "Try another word." : "Tap a word in a film or a video to save it."}</p></div>
+          : filtered.length === 0 ? <div className="cd"><h2>{search || filter !== "all" ? "Nothing here" : "No words yet"}</h2><p className="sb">{search ? "Try another word." : "Tap a word in a film or a video to save it, or pick some in Lists."}</p></div>
           : <><p className="sb" style={{ margin: "0 2px 8px" }}>{filter === "all" ? `${total.toLocaleString()} words` : `${NAME[filter]}: ${filtered.length.toLocaleString()}`}</p>
             <ul className="cd wl">
               {filtered.slice(0, shown).map((w) => (
