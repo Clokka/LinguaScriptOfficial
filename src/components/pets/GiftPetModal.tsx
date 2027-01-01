@@ -56,7 +56,7 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
     setLoading(false);
 
     if (error || (data as any)?.error) {
-      toast({ title: "Couldn't create link", description: (data as any)?.error ?? error?.message, variant: "destructive" });
+      toast({ title: "We couldn’t make the link", description: (data as any)?.error ?? error?.message, variant: "destructive" });
       return;
     }
 
@@ -69,7 +69,7 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
   const copyLink = () => {
     if (!giftLink) return;
     navigator.clipboard.writeText(giftLink);
-    toast({ title: "Link copied!", description: "Share it with your friend." });
+    toast({ title: "Copied. You can send it to your friend now." });
   };
 
   const handleConfirm = async () => {
@@ -85,7 +85,7 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
 
     if (error || (data as any)?.error) {
       const msg = (data as any)?.error ?? error?.message ?? "Something went wrong";
-      toast({ title: "Gift failed", description: msg, variant: "destructive" });
+      toast({ title: "We couldn’t send it", description: msg, variant: "destructive" });
       return;
     }
 
@@ -100,7 +100,7 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Gift className="w-5 h-5 text-primary" />
-            Gift {pet.emoji} {pet.name}
+            Give {pet.emoji} {pet.name} to a friend
           </DialogTitle>
         </DialogHeader>
 
@@ -115,7 +115,7 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
               exit={{ opacity: 0, y: -8 }}
               className="space-y-3"
             >
-              <p className="text-sm text-muted-foreground">How do you want to send the gift?</p>
+              <p className="text-sm text-muted-foreground">How would you like to send it?</p>
               <button
                 onClick={() => handleSelectMethod("username")}
                 className={cn(
@@ -126,7 +126,7 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
                 <Search className="w-5 h-5 text-primary flex-shrink-0" />
                 <div>
                   <p className="font-medium text-foreground text-sm">By username</p>
-                  <p className="text-xs text-muted-foreground">Search for a friend directly</p>
+                  <p className="text-xs text-muted-foreground">If your friend is already on LinguaScript</p>
                 </div>
               </button>
               <button
@@ -138,8 +138,8 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
               >
                 <Link className="w-5 h-5 text-primary flex-shrink-0" />
                 <div>
-                  <p className="font-medium text-foreground text-sm">Share a gift link</p>
-                  <p className="text-xs text-muted-foreground">Anyone with the link can claim it</p>
+                  <p className="font-medium text-foreground text-sm">With a link</p>
+                  <p className="text-xs text-muted-foreground">Send it in any chat</p>
                 </div>
               </button>
               <Button variant="outline" className="w-full mt-1" onClick={handleClose}>
@@ -158,9 +158,9 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
               className="space-y-4"
             >
               <p className="text-sm text-muted-foreground">
-                Enter your friend's username to gift them{" "}
+                What’s your friend’s username? We’ll send them{" "}
                 <span className="text-foreground font-medium">{pet.emoji} {pet.name}</span>.
-                You keep your copy too.
+                You keep yours too.
               </p>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -196,10 +196,10 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
               <div className="rounded-xl bg-secondary/50 p-4 text-center space-y-1">
                 <div className="text-4xl mb-2">{pet.emoji}</div>
                 <p className="text-foreground font-medium text-sm">
-                  Gift <strong>{pet.name}</strong> to <strong>{username}</strong>?
+                  Send <strong>{pet.name}</strong> to <strong>{username}</strong>?
                 </p>
                 <p className="text-muted-foreground text-xs">
-                  They'll receive {pet.name} in their collection. You keep yours.
+                  You keep yours too.
                 </p>
               </div>
               <div className="flex gap-2">
@@ -208,7 +208,7 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
                 </Button>
                 <Button variant="hero" className="flex-1 gap-1.5" onClick={handleConfirm} disabled={loading}>
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Gift className="w-4 h-4" />}
-                  Send Gift
+                  Send it
                 </Button>
               </div>
             </motion.div>
@@ -226,9 +226,9 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
                 <Check className="w-7 h-7 text-primary" />
               </div>
               <div>
-                <p className="text-foreground font-semibold">Gift sent!</p>
+                <p className="text-foreground font-semibold">It’s on its way</p>
                 <p className="text-muted-foreground text-sm mt-1">
-                  {pet.emoji} {pet.name} is now in {username}'s collection.
+                  {pet.emoji} {pet.name} is with {username} now.
                 </p>
               </div>
               <Button variant="hero" className="w-full" onClick={handleClose}>Done</Button>
@@ -244,7 +244,7 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
               className="flex flex-col items-center gap-4 py-6"
             >
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
-              <p className="text-muted-foreground text-sm">Creating gift link…</p>
+              <p className="text-muted-foreground text-sm">Making your link…</p>
             </motion.div>
           )}
 
@@ -259,9 +259,9 @@ export function GiftPetModal({ open, onClose, petId }: GiftPetModalProps) {
             >
               <div className="rounded-xl bg-secondary/50 p-4 text-center">
                 <div className="text-3xl mb-2">{pet.emoji}</div>
-                <p className="text-sm text-foreground font-medium">Gift link ready!</p>
+                <p className="text-sm text-foreground font-medium">Your link is ready</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Anyone who opens this link gets {pet.name}. Single-use, expires in 30 days.
+                  It works for one friend, for 30 days.
                 </p>
               </div>
 
