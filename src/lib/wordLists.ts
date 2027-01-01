@@ -22,7 +22,7 @@ const path = (lang: string, id: ListId) => `../data/lists/${lang}-${id}.json`;
 const COMMON = ["fr", "en", "es", "it", "de", "pt", "ja", "zh"];
 
 /** How many words each level has, so the first page doesn't load them all. Printed by the build script. */
-export const SIZES: Record<string, number[]> = { fr: [1186, 644, 1624, 4657, 2622, 1862], es: [1759, 1863, 1344, 784, 564, 0], it: [954, 988, 963, 999, 954, 128], en: [1044, 1230, 2125, 2381, 898, 866], ja: [0, 0, 0, 0, 0, 0, 672, 636, 1653, 1789, 3098] };
+export const SIZES: Record<string, number[]> = { fr: [1186, 644, 1624, 4657, 2622, 1862], es: [1759, 1863, 1344, 784, 564, 0], it: [954, 988, 963, 999, 954, 128], en: [1044, 1230, 2125, 2381, 898, 866], ja: [0, 0, 0, 0, 0, 0, 667, 632, 1622, 1738, 2999] };
 export const levelsOf = (lang: string) => LEVELS.filter((l) => path(lang, l) in files);
 export const hasCommon = (lang: string) => COMMON.includes(lang);
 export const listsOf = (lang: string): ListId[] => [...(hasCommon(lang) ? ["common" as const] : []), ...levelsOf(lang)];
