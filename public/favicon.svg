@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="62 22 300 300" role="img" aria-label="LinguaScript">
-<title>LinguaScript</title>
-  <path d="M20 236 Q200 222 380 240 L380 254 Q200 236 20 250 Z" fill="#5b4332"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="52 12 316 316" role="img" aria-label="LinguaScript"><title>LinguaScript</title><rect x="52" y="12" width="316" height="316" rx="70" fill="#1746A2"/><path d="M52 234 Q200 222 368 239 L368 254 Q200 236 52 249 Z" fill="#8A5A34"/>
+  
   <path d="M272 176 C322 168 348 190 344 214 C340 236 316 242 304 230 C295 220 302 206 314 207" fill="none" stroke="#26A047" stroke-width="15" stroke-linecap="round"/>
   <rect x="233" y="196" width="15" height="38" rx="7.5" fill="#26A047"/>
   <path d="M136 196 Q128 118 205 106 Q276 96 285 160 Q290 202 244 208 L164 210 Q140 208 136 196 Z" fill="#34C759"/>
