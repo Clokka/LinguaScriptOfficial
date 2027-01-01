@@ -4,7 +4,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTour } from "@/contexts/TourContext";
 import { useDailyWordGoal } from "@/hooks/useDailyWordGoal";
@@ -14,8 +13,9 @@ import { Seo } from "@/components/Seo";
 import { STORE_LINKS } from "@/components/landing/StoreBadges";
 import { isReviewDue, normalizeToken } from "@/lib/vocab";
 import { dateInDays } from "@linguascript/core/review";
-import { saveGuestWord } from "@/lib/guestWords";
 import { topWords, type TopWord } from "@/lib/filmCoverage";
+import { chosenList, listName, loadList, saveWords, type ListWord } from "@/lib/wordLists";
+import { WordTabs } from "@/components/WordTabs";
 import { ownName } from "@/lib/chameleonLevel";
 import type { SavedWord } from "@/pages/Flashcards";
 import "@/pages/discover.css";
@@ -53,6 +53,9 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
   const { goal } = useDailyWordGoal(lang);
   const { active: touring } = useTour(); // the tour's "back" step goes to the films
   const [top, setTop] = useState<TopWord[]>([]);
+  const [from, setFrom] = useState<ListWord[]>([]); // the list new words come from (picked on /lists)
+  const list = chosenList(lang);
+  useEffect(() => { let on = true; setFrom([]); loadList(lang, list).then((w) => on && setFrom(w)).catch(() => {}); return () => { on = false; }; }, [lang, list]);
   const [adding, setAdding] = useState(false);
   const [film, noFilm] = useFilmPicture(lang);
   useEffect(() => { let on = true; setTop([]); topWords(lang).then((w) => on && setTop(w)); return () => { on = false; }; }, [lang]);
@@ -62,25 +65,21 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
   const fresh = useMemo(() => cards.filter((c) => (c.state ?? "red") === "red").slice(0, Math.max(1, goal || 5)), [cards, goal]);
   const queue = [...review.slice(0, 20), ...fresh];
   const have = useMemo(() => new Set(cards.map((c) => normalizeToken(c.word))), [cards]);
-  const nextCommon = useMemo(() => top.filter((w) => !have.has(normalizeToken(w.w))).slice(0, Math.max(3, Math.min(goal || 5, 10))), [top, have, goal]);
+  const nextCommon = useMemo(() => from.filter((w) => !have.has(normalizeToken(w.w))).slice(0, Math.max(3, Math.min(goal || 5, 10))), [from, have, goal]);
   const chips = (queue.length ? [...fresh, ...review].map((c) => c.word) : nextCommon.map((w) => w.w)).filter((w) => w.length < 18).slice(0, 3);
 
   const addCommon = async () => {
     setAdding(true);
-    if (user) {
-      const { error: e } = await supabase.from("saved_words").upsert(nextCommon.map((w) => ({ user_id: user.id, word: w.w, language: lang, translation: w.m || "", ipa: "", pronunciation: "", context: "", state: "red" })) as any,
-        { onConflict: "user_id,word,language", ignoreDuplicates: true });
-      if (e) toast.error("Those words didn’t save. Please try again.");
-    } else nextCommon.forEach((w) => saveGuestWord({ word: w.w, translation: w.m || "", pronunciation: "", ipa: "", context: "", language: lang }));
+    if (!(await saveWords(nextCommon, lang, user?.id))) toast.error("Those words didn’t save. Please try again.");
     setAdding(false);
     refresh();
   };
 
-  // A line the learner saved a word from, or just the word.
+  // A whole line the learner saved a word from (some were saved cut off), or just the word.
   const line = useMemo(() => {
     for (const c of [...fresh, ...review, ...cards]) {
       const text = (c.context || "").trim(), at = text.toLowerCase().indexOf(c.word.toLowerCase());
-      if (at >= 0 && text.length <= 48 && text.length > c.word.length + 2) return [text.slice(0, at), text.slice(at, at + c.word.length), text.slice(at + c.word.length)];
+      if (at >= 0 && /[.!?…»”"]$/.test(text) && text.length <= 48 && text.length > c.word.length + 2) return [text.slice(0, at), text.slice(at, at + c.word.length), text.slice(at + c.word.length)];
     }
     return chips[0] ? ["", chips[0], ""] : null;
   }, [cards, fresh, review, chips]);
@@ -90,6 +89,7 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
       <Seo title="Your words" description="Learn the words, then see them in films." path="/flashcards" noindex />
       <main className="in wide">
         <div className="hd"><h1>Your words</h1><FilmTopLinks /><Link className="pill" to={touring ? "/discover" : "/profile"} translate="no" data-tour="page-back">{ownName(lang)}</Link></div>
+        <WordTabs />
         {top.length > 0 && <div className="mv" aria-hidden><div translate="no">{[0, 1].flatMap((n) => top.slice(0, 24).map((w) => <span key={`${n}${w.r}`}><small>#{w.r}</small> {w.w}</span>))}</div></div>}
         <div className="n3">
           {([["red", "New", "#FF6B61"], ["orange", "Learning", "#FF8A00"], ["green", "Known", "#34C759"]] as const).map(([d, t, c]) =>
@@ -101,7 +101,7 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
             <div className="st"><b className="w1">1</b><div><h2>Learn the words</h2><p className="sb">{loading ? "Getting your words…" : queue.length ? [fresh.length && `${fresh.length} new`, review.length && `${review.length} to review`].filter(Boolean).join(" and ") : cards.length ? "All done for today" : "Start with words people use every day"}</p></div></div>
             {!loading && chips.length > 0 && <div className="wr" style={{ marginBottom: 14 }} translate="no">{chips.map((w) => <span className="rg" key={w}>{w}</span>)}</div>}
             {queue.length ? <button className="big" onClick={() => startWith(queue)}>Start</button>
-              : nextCommon.length ? <button className="big" disabled={loading || adding} onClick={addCommon}>{adding ? "Adding…" : `Add ${nextCommon.length} common words`}</button>
+              : nextCommon.length ? <button className="big" disabled={loading || adding} onClick={addCommon}>{adding ? "Adding…" : `Add ${nextCommon.length} ${list === "common" ? "common" : listName(list)} words`}</button>
               : <Link className="big" to="/discover">Find words in a film</Link>}
           </section>
           <section className="cd">
@@ -113,7 +113,6 @@ export function WordsHome({ cards, counts, lang, signedIn, loading, error, refre
           </section>
         </div>
         <div className="cd ls">
-          <Link to="/vocabulary"><span>All my words</span><em>{cards.length}</em></Link>
           <ScanPageButton onSaved={refresh} row />
           {!signedIn && <Link to="/auth?mode=signup&next=/flashcards"><span>Keep my words</span><em>Free account</em></Link>}
         </div>
