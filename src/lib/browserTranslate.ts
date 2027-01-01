@@ -230,17 +230,20 @@ async function dictionaryLookup(word: string, from: string, to: string): Promise
   const lang = (from || "").toLowerCase().split("-")[0];
   const target = (to || "").toLowerCase().split("-")[0];
   if (!key || !lang || !target || lang === target) return null;
+  // "l'épuisement" is under "épuisement" (but "aujourd'hui" is a word of its own, so the whole word wins).
+  const rest = /^(fr|it)$/.test(lang) ? word.toLowerCase().replace(/’/g, "'").match(/^\p{L}{1,7}'(\p{L}.*)$/u)?.[1] : undefined;
+  const keys = rest ? [key, rest.replace(/[^\p{L}\p{M}-]/gu, "")] : [key];
   try {
-    const { data } = await Promise.race([
+    const { data: found } = await Promise.race([
       (supabase as any)
         .from("word_dictionary")
-        .select("translation, lemma, pos, ipa, pronunciation")
+        .select("word, translation, lemma, pos, ipa, pronunciation")
         .eq("language", lang)
-        .eq("word", key)
-        .eq("target", target)
-        .maybeSingle(),
+        .in("word", keys)
+        .eq("target", target),
       new Promise<{ data: null }>((r) => setTimeout(() => r({ data: null }), 1200)),
     ]);
+    const data = (found as { word: string; translation: string; lemma: string | null; pos: string | null; ipa: string | null; pronunciation: string | null }[] | null)?.sort((a, b) => keys.indexOf(a.word) - keys.indexOf(b.word))[0];
     if (!data?.translation || isPlaceholderMeaning(data.translation, word)) return null;
     return {
       translation: data.translation,

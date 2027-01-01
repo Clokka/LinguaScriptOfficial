@@ -9,6 +9,77 @@ import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { createClient } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z } from "npm:zod@^4.4.3";
+
+// packages/core/src/review.ts
+var coerceDeckState = (raw) => raw === "green" ? "green" : raw === "orange" ? "orange" : "red";
+function normalizeToken(raw) {
+  return raw.toLowerCase().replace(/[.,!?;:"'`«»()\[\]…，。、！？；：「」『』（）《》〈〉“”‘’¿¡]/g, "").trim().replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "").trim();
+}
+function saveForm(raw) {
+  return spaceOut(String(raw || "")).toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.,!?;:"«»()\[\]…，。、！？；：「」『』（）《》〈〉“”¿¡]/g, "").replace(/\s+/g, " ").trim().replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "").trim();
+}
+var spaceOut = (text) => text.replace(/(\p{L})([,;!?…]+)(?=\p{L})/gu, "$1$2 ");
+var baseWord = (c) => c.is_inflected && c.lemma || c.word;
+var baseMeaning = (c) => c.is_inflected && c.lemma && c.lemma_translation || c.translation || "";
+function promote(current, correct) {
+  if (!correct) return current;
+  if (current === "red") return "orange";
+  return "green";
+}
+var REVIEW_LADDER_DAYS = [1, 3, 7, 14, 30];
+var REVIEW_GROWTH = 1.5;
+var FIRST_REVIEW_MINUTES = 5;
+function nextReviewInterval(prevIntervalDays, correct, wasGreen, isGreen) {
+  if (!correct || !isGreen) return 1;
+  if (!wasGreen) return 0;
+  const prev = Math.max(0, prevIntervalDays ?? 0);
+  const rung = REVIEW_LADDER_DAYS.find((d) => d > prev);
+  if (rung !== void 0) return rung;
+  return Math.max(prev + 1, Math.round(prev * REVIEW_GROWTH));
+}
+var ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function dateInDays(days, from = /* @__PURE__ */ new Date()) {
+  const d = new Date(from);
+  d.setDate(d.getDate() + days);
+  return ymd(d);
+}
+function reviewDueAt(w) {
+  if (!w || w.state !== "green") return null;
+  if ((w.interval_days ?? 1) === 0 && w.state_changed_at) {
+    return Date.parse(w.state_changed_at) + FIRST_REVIEW_MINUTES * 6e4;
+  }
+  if (!w.next_review) return null;
+  const [y, m, d] = String(w.next_review).slice(0, 10).split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1).getTime();
+}
+function isReviewDue(w, now = Date.now()) {
+  const at = reviewDueAt(w);
+  return at !== null && at <= now;
+}
+function isDueGold(w, now = Date.now()) {
+  const at = reviewDueAt(w);
+  if (at === null || at > now) return false;
+  const tapped = w?.green_revealed_at ? Date.parse(w.green_revealed_at) : 0;
+  return !(tapped >= at);
+}
+var BLUE_AFTER_DAYS = REVIEW_LADDER_DAYS[REVIEW_LADDER_DAYS.length - 1];
+function displayState(w, now = Date.now()) {
+  return isDueGold(w, now) ? "gold" : coerceDeckState(w.state);
+}
+function applySrsReview(current, correct, states = { wasGreen: false, isGreen: false }) {
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const intervalDays = nextReviewInterval(current.interval_days, correct, states.wasGreen, states.isGreen);
+  return {
+    ease_factor: current.ease_factor ?? 2.5,
+    interval_days: intervalDays,
+    review_count: correct ? (current.review_count ?? 0) + 1 : 0,
+    next_review: dateInDays(intervalDays),
+    last_reviewed_at: nowIso,
+    ...correct ? { last_correct_at: nowIso } : {}
+  };
+}
+
+// src/lib/mcp/tools/list-saved-words.ts
 function client(ctx) {
   return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
@@ -28,11 +99,15 @@ var list_saved_words_default = defineTool({
   handler: async ({ language, state, limit }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    let q = client(ctx).from("saved_words").select("word,translation,language,state,is_phrase,context,next_review,review_count").eq("user_id", ctx.getUserId()).order("created_at", { ascending: false }).limit(limit ?? 50);
+    let q = client(ctx).from("saved_words").select("word,translation,lemma,lemma_translation,is_inflected,language,state,is_phrase,context,next_review,review_count").eq("user_id", ctx.getUserId()).order("created_at", { ascending: false }).limit(limit ?? 50);
     if (language) q = q.eq("language", language);
     if (state) q = q.eq("state", state);
-    const { data, error } = await q;
+    const { data: rows, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const data = (rows ?? []).map(({ lemma, lemma_translation, is_inflected, ...w }) => {
+      const c = { ...w, lemma, lemma_translation, is_inflected };
+      return { ...w, word: baseWord(c), translation: baseMeaning(c), ...baseWord(c) !== w.word ? { seen_as: w.word } : {} };
+    });
     return {
       content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
       structuredContent: { words: data ?? [], count: data?.length ?? 0 }
@@ -93,7 +168,7 @@ var save_word_default = defineTool3({
   title: "Save a flashcard",
   description: "Save a word or phrase to the signed-in user's LinguaScript flashcards. Duplicates for the same word+language are skipped.",
   inputSchema: {
-    word: z2.string().min(1).describe("The word or phrase to save."),
+    word: z2.string().min(1).describe("The word or phrase to save. Base form: the verb's infinitive, the singular, no article."),
     language: z2.string().min(2).describe("ISO language code of the word, e.g. 'fr'."),
     translation: z2.string().optional().describe("Optional translation into the user's native language."),
     context: z2.string().optional().describe("Optional sentence the word appeared in."),
@@ -105,8 +180,8 @@ var save_word_default = defineTool3({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const sb = client3(ctx);
     const uid = ctx.getUserId();
-    const normalized = word.trim().toLowerCase();
-    const { data: existing } = await sb.from("saved_words").select("id").eq("user_id", uid).eq("word", normalized).eq("language", language).maybeSingle();
+    const normalized = saveForm(word);
+    const { data: existing } = await sb.from("saved_words").select("id").eq("user_id", uid).in("word", [normalized, normalizeToken(normalized)]).eq("language", language).limit(1).maybeSingle();
     if (existing) {
       return {
         content: [{ type: "text", text: `Already saved: ${normalized}` }],
@@ -196,9 +271,10 @@ var get_frequent_words_default = defineTool5({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const sb = client5(ctx);
     const want = limit ?? 10;
-    const [{ data: vocab, error }, { data: saved }] = await Promise.all([
-      sb.from("core_vocabulary").select("word,lemma,translation,rank,pos,cefr_level,example_en").eq("language", language).order("rank", { ascending: true }).limit(1e3),
-      sb.from("saved_words").select("word,lemma").eq("user_id", ctx.getUserId()).eq("language", language).limit(1e4)
+    const [{ data: ranked, error }, { data: saved }, { data: me }] = await Promise.all([
+      sb.from("word_dictionary").select("lemma,translation,target,rank,pos").eq("language", language).not("rank", "is", null).not("lemma", "is", null).order("rank", { ascending: true }).limit(1e3),
+      sb.from("saved_words").select("word,lemma").eq("user_id", ctx.getUserId()).eq("language", language).limit(1e4),
+      sb.from("profiles").select("native_language").eq("user_id", ctx.getUserId()).maybeSingle()
     ]);
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     const known = /* @__PURE__ */ new Set();
@@ -206,7 +282,13 @@ var get_frequent_words_default = defineTool5({
       if (w.word) known.add(String(w.word).toLowerCase());
       if (w.lemma) known.add(String(w.lemma).toLowerCase());
     }
-    const words = (vocab ?? []).filter((v) => !known.has(String(v.word).toLowerCase()) && !known.has(String(v.lemma).toLowerCase())).slice(0, want);
+    const native = me?.native_language || "en", best = /* @__PURE__ */ new Map();
+    for (const v of ranked ?? []) {
+      const k = String(v.lemma).toLowerCase();
+      if (known.has(k) || best.has(k) && v.target !== native) continue;
+      best.set(k, { word: v.lemma, translation: v.target === native || v.target === "en" ? v.translation : "", rank: v.rank, pos: v.pos });
+    }
+    const words = [...best.values()].sort((a, b) => a.rank - b.rank).slice(0, want);
     return {
       content: [{ type: "text", text: JSON.stringify(words, null, 2) }],
       structuredContent: { words, count: words.length }
@@ -218,68 +300,6 @@ var get_frequent_words_default = defineTool5({
 import { createClient as createClient6 } from "npm:@supabase/supabase-js@^2.100.1";
 import { defineTool as defineTool6 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z5 } from "npm:zod@^4.4.3";
-
-// packages/core/src/review.ts
-var coerceDeckState = (raw) => raw === "green" ? "green" : raw === "orange" ? "orange" : "red";
-function promote(current, correct) {
-  if (!correct) return current;
-  if (current === "red") return "orange";
-  return "green";
-}
-var REVIEW_LADDER_DAYS = [1, 3, 7, 14, 30];
-var REVIEW_GROWTH = 1.5;
-var FIRST_REVIEW_MINUTES = 5;
-function nextReviewInterval(prevIntervalDays, correct, wasGreen, isGreen) {
-  if (!correct || !isGreen) return 1;
-  if (!wasGreen) return 0;
-  const prev = Math.max(0, prevIntervalDays ?? 0);
-  const rung = REVIEW_LADDER_DAYS.find((d) => d > prev);
-  if (rung !== void 0) return rung;
-  return Math.max(prev + 1, Math.round(prev * REVIEW_GROWTH));
-}
-var ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-function dateInDays(days, from = /* @__PURE__ */ new Date()) {
-  const d = new Date(from);
-  d.setDate(d.getDate() + days);
-  return ymd(d);
-}
-function reviewDueAt(w) {
-  if (!w || w.state !== "green") return null;
-  if ((w.interval_days ?? 1) === 0 && w.state_changed_at) {
-    return Date.parse(w.state_changed_at) + FIRST_REVIEW_MINUTES * 6e4;
-  }
-  if (!w.next_review) return null;
-  const [y, m, d] = String(w.next_review).slice(0, 10).split("-").map(Number);
-  return new Date(y, (m || 1) - 1, d || 1).getTime();
-}
-function isReviewDue(w, now = Date.now()) {
-  const at = reviewDueAt(w);
-  return at !== null && at <= now;
-}
-function isDueGold(w, now = Date.now()) {
-  const at = reviewDueAt(w);
-  if (at === null || at > now) return false;
-  const tapped = w?.green_revealed_at ? Date.parse(w.green_revealed_at) : 0;
-  return !(tapped >= at);
-}
-var BLUE_AFTER_DAYS = REVIEW_LADDER_DAYS[REVIEW_LADDER_DAYS.length - 1];
-function displayState(w, now = Date.now()) {
-  return isDueGold(w, now) ? "gold" : coerceDeckState(w.state);
-}
-function applySrsReview(current, correct, states = { wasGreen: false, isGreen: false }) {
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  const intervalDays = nextReviewInterval(current.interval_days, correct, states.wasGreen, states.isGreen);
-  return {
-    ease_factor: current.ease_factor ?? 2.5,
-    interval_days: intervalDays,
-    review_count: correct ? (current.review_count ?? 0) + 1 : 0,
-    next_review: dateInDays(intervalDays),
-    last_reviewed_at: nowIso,
-    ...correct ? { last_correct_at: nowIso } : {}
-  };
-}
-
-// src/lib/mcp/tools/get-due-reviews.ts
 function client6(ctx) {
   return createClient6(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
@@ -298,7 +318,7 @@ var get_due_reviews_default = defineTool6({
   handler: async ({ language, limit }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    let q = client6(ctx).from("saved_words").select("word,translation,language,state,context,next_review,interval_days,state_changed_at,green_revealed_at").eq("user_id", ctx.getUserId()).order("created_at", { ascending: false }).limit(2e3);
+    let q = client6(ctx).from("saved_words").select("word,translation,lemma,lemma_translation,is_inflected,language,state,context,next_review,interval_days,state_changed_at,green_revealed_at").eq("user_id", ctx.getUserId()).order("created_at", { ascending: false }).limit(2e3);
     if (language) q = q.eq("language", language);
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
@@ -306,8 +326,8 @@ var get_due_reviews_default = defineTool6({
     const due = (data ?? []).filter((w) => isReviewDue(w, now));
     const learning = (data ?? []).filter((w) => w.state === "red" || w.state === "orange");
     const words = [...due, ...learning].slice(0, limit ?? 15).map((w) => ({
-      word: w.word,
-      translation: w.translation,
+      word: baseWord(w),
+      translation: baseMeaning(w),
       language: w.language,
       colour: displayState(w, now),
       context: w.context
@@ -344,7 +364,9 @@ var record_review_default = defineTool7({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const sb = client7(ctx);
     const uid = ctx.getUserId();
-    const { data: row, error } = await sb.from("saved_words").select("id,state,times_correct,ease_factor,interval_days,review_count").eq("user_id", uid).eq("language", language).ilike("word", word.trim().replace(/[%_\\]/g, "\\$&")).limit(1).maybeSingle();
+    const find = (column) => sb.from("saved_words").select("id,state,times_correct,ease_factor,interval_days,review_count").eq("user_id", uid).eq("language", language).ilike(column, word.trim().replace(/[%_\\]/g, "\\$&")).limit(1).maybeSingle();
+    let { data: row, error } = await find("word");
+    if (!row && !error) ({ data: row, error } = await find("lemma"));
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!row) return { content: [{ type: "text", text: `"${word}" isn't in the flashcards yet \u2014 use save_word first.` }], isError: true };
     const prev = coerceDeckState(row.state);
@@ -365,8 +387,56 @@ var record_review_default = defineTool7({
   }
 });
 
-// src/lib/mcp/pro.ts
+// src/lib/mcp/tools/brain.ts
 import { createClient as createClient8 } from "npm:@supabase/supabase-js@^2.100.1";
+import { defineTool as defineTool8 } from "npm:@lovable.dev/mcp-js@0.24.0";
+import { z as z7 } from "npm:zod@^4.4.3";
+var db = (ctx) => createClient8(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+  global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+  auth: { persistSession: false, autoRefreshToken: false }
+});
+var say = (text, isError = false) => ({ content: [{ type: "text", text }], isError });
+var topic = z7.string().min(2).max(30).describe("One or two plain words, e.g. 'goal', 'interests', 'past tense'. The same topic replaces the old line.");
+var getBrain = defineTool8({
+  name: "get_brain",
+  title: "What LinguaScript remembers",
+  description: "Read the short notes saved about this learner (goal, interests, mistakes to work on). Call it first in a new chat.",
+  inputSchema: {},
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async (_args, ctx) => {
+    if (!ctx.isAuthenticated()) return say("Not authenticated", true);
+    const { data, error } = await db(ctx).from("learner_notes").select("topic, note, updated_at").eq("user_id", ctx.getUserId()).order("updated_at", { ascending: false });
+    if (error) return say(error.message, true);
+    return { ...say(data.length ? data.map((n) => `${n.topic}: ${n.note}`).join("\n") : "Nothing remembered yet."), structuredContent: { notes: data } };
+  }
+});
+var remember = defineTool8({
+  name: "remember",
+  title: "Remember one thing",
+  description: "Save one short line about the learner that will change how they're taught later. Only what they said themselves. Nothing sensitive (health, money, religion, passwords, other people). At most 12 topics.",
+  inputSchema: { topic, note: z7.string().min(3).max(160).describe("One short, plain line.") },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  handler: async ({ topic: t, note }, ctx) => {
+    if (!ctx.isAuthenticated()) return say("Not authenticated", true);
+    const { error } = await db(ctx).from("learner_notes").upsert({ user_id: ctx.getUserId(), topic: t.trim().toLowerCase(), note: note.trim(), updated_at: (/* @__PURE__ */ new Date()).toISOString() }, { onConflict: "user_id,topic" });
+    return error ? say(/12 topics/.test(error.message) ? "The brain is full (12 topics). Forget one first." : error.message, true) : say(`Remembered ${t}.`);
+  }
+});
+var forget = defineTool8({
+  name: "forget",
+  title: "Forget one thing",
+  description: "Delete one topic from the learner's notes.",
+  inputSchema: { topic },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ topic: t }, ctx) => {
+    if (!ctx.isAuthenticated()) return say("Not authenticated", true);
+    const { error } = await db(ctx).from("learner_notes").delete().eq("user_id", ctx.getUserId()).eq("topic", t.trim().toLowerCase());
+    return error ? say(error.message, true) : say(`Forgot ${t}.`);
+  }
+});
+
+// src/lib/mcp/pro.ts
+import { createClient as createClient9 } from "npm:@supabase/supabase-js@^2.100.1";
 
 // src/lib/proAccess.ts
 function hasActivePro(profile, now = Date.now()) {
@@ -395,7 +465,7 @@ function proOnly(tool) {
         const url = env("SUPABASE_URL") ?? "https://wxlvxkeqhdlknthmliql.supabase.co";
         const key = env("SUPABASE_PUBLISHABLE_KEY") ?? env("SUPABASE_ANON_KEY") ?? "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind4bHZ4a2VxaGRsa250aG1saXFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3MjAwODEsImV4cCI6MjA3ODI5NjA4MX0.PJUPL6IUAAH6MRtb07m_BtyF1NG39-kI9f2Kwp0h3g8";
         if (!url || !key) return unable("server settings missing");
-        const sb = createClient8(url, key, {
+        const sb = createClient9(url, key, {
           global: { headers: { Authorization: `Bearer ${token}` } },
           auth: { persistSession: false, autoRefreshToken: false }
         });
@@ -414,20 +484,22 @@ function proOnly(tool) {
 var projectRef = "wxlvxkeqhdlknthmliql";
 var mcp_default = defineMcp({
   name: "lingua-script",
-  title: "Lingua Script",
-  version: "0.2.0",
+  title: "LinguaScript",
+  version: "0.3.0",
   instructions: [
     "LinguaScript is the learner's own vocabulary: every word they save is a flashcard coloured red (new), orange (learning), green (known) or gold (green, review due).",
-    "Teach the Chameleon Method way: start with `get_progress` (learning + native language). Teach the most frequent words first \u2014 `get_frequent_words` lists the next ones they don't know yet.",
+    "Teach the Chameleon Method way: start with `get_brain` (what the learner told an AI before) and `get_progress` (learning + native language). Teach the most frequent words first \u2014 `get_frequent_words` lists the next ones they don't know yet.",
     "Use words in short, comprehensible sentences about the learner's interests; mostly known words with 1\u20132 new ones. When they want to keep a word, `save_word` it (with a translation and the example sentence as context).",
     "To practise, `get_due_reviews` and quiz them one word at a time; after each answer call `record_review` (correct = true/false). Using a red word correctly in their own sentence also counts as correct.",
+    "The brain is small on purpose: `remember` only what changes how you teach them (goal, interests, a mistake they keep making), one short line per topic, and only after they said it. Never store anything sensitive. `forget` a topic when it is done or they ask.",
+    "Words are saved and shown in their base form (habiter, not habite).",
     "`list_saved_words` shows their whole deck; `list_films` lists videos to watch at linguascript.co.uk."
   ].join(" "),
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
   }),
-  tools: [proOnly(get_progress_default), proOnly(get_frequent_words_default), proOnly(get_due_reviews_default), proOnly(record_review_default), proOnly(save_word_default), proOnly(list_saved_words_default), proOnly(list_films_default)]
+  tools: [proOnly(getBrain), proOnly(remember), proOnly(forget), proOnly(get_progress_default), proOnly(get_frequent_words_default), proOnly(get_due_reviews_default), proOnly(record_review_default), proOnly(save_word_default), proOnly(list_saved_words_default), proOnly(list_films_default)]
 });
 
 // lovable-mcp-supabase-entry.ts

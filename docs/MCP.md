@@ -3,10 +3,12 @@
 LinguaScript has an MCP server, so a learner can connect their account to
 ChatGPT or Claude and the AI can teach with *their* flashcards.
 
-**Server URL:** `https://ffephracinqeylfhqkiz.supabase.co/functions/v1/mcp`
+**Server URL:** `https://linguascript.co.uk/mcp`
 
 Sign-in is the learner's normal LinguaScript account (OAuth; the consent
-screen is `/.lovable/oauth/consent` on the website).
+screen is `/allow` on the website). `worker/index.js` passes the link and the login on, so no Supabase
+address is shown. **Needs, once, in Supabase → Authentication → OAuth Server:** switch it on, allow
+dynamic client registration, authorization path `/allow`. Site URL must be https://linguascript.co.uk.
 
 ## Connect
 
@@ -25,11 +27,12 @@ then quiz me on my due LinguaScript reviews."*
 | Tool | What it does |
 |---|---|
 | `get_progress` | Learning + native language, XP, streak, deck sizes |
-| `get_frequent_words` | Next most-frequent words (core_vocabulary rank) not saved yet |
+| `get_frequent_words` | Next most-frequent words (word_dictionary rank) not saved yet |
 | `get_due_reviews` | Gold (due) words first, then red/orange — what to quiz |
 | `record_review` | Right/wrong answer → same ladder as flashcards (packages/core/src/review.ts) |
 | `save_word` | Add a word/phrase to the red deck |
 | `list_saved_words` | The whole deck, filterable |
+| `get_brain`, `remember`, `forget` | Up to 12 short notes about the learner (table `learner_notes`), shown and deletable on /ai |
 | `list_films` | Videos in the catalog |
 
 ## Editing

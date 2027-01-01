@@ -10,7 +10,7 @@ import { ScanPageButton } from "@/components/ScanPageButton";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { DeckState, coerceDeckState } from "@/lib/vocab";
+import { DeckState, baseMeaning, baseWord, coerceDeckState, maxState, normalizeToken } from "@/lib/vocab";
 import { getGuestWords } from "@/lib/guestWords";
 import { getLanguageLabel } from "@/lib/languages";
 import { isPlaceholderMeaning, translateWord } from "@/lib/browserTranslate";
@@ -25,6 +25,19 @@ interface DeckWord {
   state: DeckState;
   state_changed_at?: string | null;
   created_at?: string | null;
+  lemma?: string | null;
+  lemma_translation?: string | null;
+  is_inflected?: boolean | null;
+}
+
+/** Shows the base word once: "habite" and "habiter" are one row, in the better of their colours. */
+function byBase(rows: DeckWord[]): DeckWord[] {
+  const m = new Map<string, DeckWord>();
+  for (const r of rows) {
+    const w = { ...r, word: baseWord(r), translation: baseMeaning(r) }, k = normalizeToken(w.word) || w.id, had = m.get(k);
+    if (had) had.state = maxState(had.state, w.state); else m.set(k, w);
+  }
+  return [...m.values()];
 }
 
 // The same three names and colours as the Words page. Green also holds the words we expect you to know
@@ -90,7 +103,7 @@ export default function Vocabulary() {
       while (true) {
         const { data, error } = await supabase
           .from("saved_words")
-          .select("id, word, translation, state, state_changed_at, created_at")
+          .select("id, word, translation, state, state_changed_at, created_at, lemma, lemma_translation, is_inflected")
           .eq("user_id", user.id)
           .eq("language", lang)
           .order("created_at", { ascending: false })
@@ -102,7 +115,7 @@ export default function Vocabulary() {
         from += pageSize;
       }
       if (!alive) return;
-      setWords(rows);
+      setWords(byBase(rows));
       setLoading(false);
     })();
     return () => { alive = false; };

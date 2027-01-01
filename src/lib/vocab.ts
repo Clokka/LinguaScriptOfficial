@@ -16,6 +16,7 @@ export {
   coerceDeckState, normalizeToken, maxState,
   REVIEW_LADDER_DAYS, REVIEW_GROWTH, FIRST_REVIEW_MINUTES,
   nextReviewInterval, todayLocal, dateInDays,
+  saveForm, spaceOut, baseWord, baseMeaning,
   reviewDueAt, isReviewDue, isDueGold, displayState, applySrsReview,
   DECK_COLOURS, isBlue, BLUE_AFTER_DAYS, promote,
 } from "@linguascript/core/review";

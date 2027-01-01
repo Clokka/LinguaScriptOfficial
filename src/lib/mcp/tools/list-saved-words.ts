@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { baseMeaning, baseWord } from "../../../../packages/core/src/review";
 
 function client(ctx: ToolContext) {
   return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
@@ -25,14 +26,18 @@ export default defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     let q = client(ctx)
       .from("saved_words")
-      .select("word,translation,language,state,is_phrase,context,next_review,review_count")
+      .select("word,translation,lemma,lemma_translation,is_inflected,language,state,is_phrase,context,next_review,review_count")
       .eq("user_id", ctx.getUserId()!)
       .order("created_at", { ascending: false })
       .limit(limit ?? 50);
     if (language) q = q.eq("language", language);
     if (state) q = q.eq("state", state);
-    const { data, error } = await q;
+    const { data: rows, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const data = (rows ?? []).map(({ lemma, lemma_translation, is_inflected, ...w }) => {
+      const c = { ...w, lemma, lemma_translation, is_inflected };
+      return { ...w, word: baseWord(c), translation: baseMeaning(c), ...(baseWord(c) !== w.word ? { seen_as: w.word } : {}) };
+    });
     return {
       content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
       structuredContent: { words: data ?? [], count: data?.length ?? 0 },

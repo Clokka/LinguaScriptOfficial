@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Seo } from "@/components/Seo";
@@ -9,8 +11,8 @@ import { Link } from "react-router-dom";
 import { useSubscription } from "@/hooks/useSubscription";
 import { AIConnectionCards } from "@/components/premium/BrandExperience";
 
-/** The LinguaScript MCP server (src/lib/mcp → supabase/functions/mcp). See docs/MCP.md. */
-export const MCP_URL = "https://wxlvxkeqhdlknthmliql.supabase.co/functions/v1/mcp";
+/** The LinguaScript MCP server: worker/index.js passes it to supabase/functions/mcp (src/lib/mcp). See docs/MCP.md. */
+export const MCP_URL = "https://linguascript.co.uk/mcp";
 
 // Neither app has a link that adds a connector for you, so the fastest path is:
 // one tap copies the link AND opens the right settings screen; the learner pastes.
@@ -68,6 +70,22 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
       {done ? "Copied" : label}
     </Button>
   );
+}
+
+/** The short notes an AI saved about you (get_brain / remember). You can delete any of them. */
+function Brain() {
+  const { user } = useAuth();
+  const [notes, setNotes] = useState<{ topic: string; note: string }[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const table = () => (supabase as any).from("learner_notes");
+  useEffect(() => {
+    if (user) void table().select("topic, note").eq("user_id", user.id).order("topic").then(({ data }: { data: { topic: string; note: string }[] | null }) => setNotes(data ?? []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+  if (!user || !notes.length) return null;
+  return <><H2>What your AI remembers about you</H2>
+    <ul className="not-prose divide-y divide-border rounded-2xl border border-border bg-card px-4 text-foreground">{notes.map((n) => <li key={n.topic} className="flex items-center gap-3 py-2"><span className="flex-1"><strong>{n.topic}</strong>: {n.note}</span>
+      <Button variant="outline" size="sm" className="min-h-11" onClick={async () => { const { error } = await table().delete().eq("user_id", user.id).eq("topic", n.topic); if (error) toast.error("That didn’t delete. Please try again."); else setNotes((x) => x.filter((y) => y.topic !== n.topic)); }}>Delete</Button></li>)}</ul></>;
 }
 
 export default function ConnectAI() {
@@ -187,11 +205,13 @@ export default function ConnectAI() {
           <li><strong>Teach the most frequent words first</strong> — the words you'll hear most, skipping ones you already know.</li>
           <li><strong>Quiz your reviews</strong> — gold words first; right answers move them up the same ladder as your flashcards.</li>
           <li><strong>Save words</strong> — straight into your red deck, with the sentence it came from.</li>
+          <li><strong>Remember a few things</strong> — your goal, your interests or a mistake you keep making. Twelve short notes at most, and you can delete them here.</li>
         </ul>
         <p>
           It only sees your LinguaScript words and progress — never your password — and you can
           disconnect it any time in the AI's connector settings.
         </p>
+        <Brain />
       </MarketingLayout>
     </>
   );

@@ -1,7 +1,7 @@
 // Instant word meanings, like Language Reactor: a tap is answered from memory
 // on the device, with no network.
 //
-//  1. Built-in pack: public/dict/<from>-<to>.v1.json — the 15,000 most common
+//  1. Built-in pack: public/dict/<from>-<to>.v2.json — the 30,000 most common
 //     words of film/TV subtitles with meanings (scripts/build-instant-dict.mjs).
 //     ~120 kB gzipped, loaded once when a video in that language opens, then
 //     served from the browser cache.
@@ -13,8 +13,8 @@
 //     needs no request either.
 import { supabase } from "@/integrations/supabase/client";
 
-export const PACKS = new Set(["fr-en"]);
-const STORE = (pair: string) => `ls.instantDict.${pair}.v1`;
+export const PACKS = new Set(["fr-en", "es-en", "it-en", "en-fr", "en-es", "en-it"]);
+const STORE = (pair: string) => `ls.instantDict.${pair}.v2`;
 const MAX_EXTRA = 8000;
 
 const packs = new Map<string, Map<string, string>>();
@@ -59,11 +59,14 @@ export function loadPack(from: string, to: string): Promise<Map<string, string> 
   if (have) return Promise.resolve(have);
   let p = packLoads.get(pair);
   if (!p) {
-    p = fetch(`/dict/${pair}.v1.json`)
+    p = fetch(`/dict/${pair}.v2.json`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (!j?.words) return null;
-        const m = new Map<string, string>(Object.entries(j.words as Record<string, string>));
+        if (!j?.lemmas) return null;
+        // Base words first, then every form of them: "habite" gets the meaning of "habiter".
+        const lemmas = j.lemmas as Record<string, [string, string]>, m = new Map<string, string>();
+        for (const w in lemmas) m.set(dictKey(w), lemmas[w][0]);
+        for (const [form, w] of Object.entries(j.forms as Record<string, string>)) if (lemmas[w]) m.set(form, lemmas[w][0]);
         packs.set(pair, m);
         return m;
       })
@@ -87,7 +90,7 @@ export function instantMeaning(word: string, from: string, to: string): string |
   if (!k || base(from) === base(to)) return null;
   // Numbers aren't translated, just written the same way — instant, no pack or network needed.
   if (/^\d+%?$/.test(k)) return word.trim();
-  const get = (key: string) => extraMap(pair).get(key) ?? packs.get(pair)?.get(key);
+  const get = (key: string) => packs.get(pair)?.get(key) ?? extraMap(pair).get(key);
   const hit = get(k);
   if (hit) return hit;
   if (pair === "fr-en") {

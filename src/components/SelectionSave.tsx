@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useXp } from "@/contexts/XpContext";
-import { normalizeToken } from "@/lib/vocab";
+import { normalizeToken, saveForm } from "@/lib/vocab";
 import { saveGuestWord } from "@/lib/guestWords";
 import { getLanguageLabel } from "@/lib/languages";
 import { track } from "@/lib/analytics";
@@ -41,7 +41,7 @@ export function SelectionSave() {
 
   const saveText = async (raw: string, context: string) => {
     const text = raw.replace(/\s+/g, " ").trim();
-    const word = normalizeToken(text).slice(0, MAX_CHARS);
+    const word = saveForm(text).slice(0, MAX_CHARS);
     if (!word) return;
     if (!learningLanguage) {
       toast("Pick the language you're learning first");
@@ -64,7 +64,7 @@ export function SelectionSave() {
 
       if (user) {
         const { data: existing } = await supabase
-          .from("saved_words").select("id").eq("user_id", user.id).eq("language", learningLanguage).eq("word", word).limit(1);
+          .from("saved_words").select("id").eq("user_id", user.id).eq("language", learningLanguage).in("word", [word, normalizeToken(word)]).limit(1);
         if (!existing?.length) {
           const { error } = await supabase.from("saved_words").insert({
             user_id: user.id,

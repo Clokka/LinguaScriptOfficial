@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { normalizeToken, saveForm } from "../../../../packages/core/src/review";
 
 function client(ctx: ToolContext) {
   return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
@@ -15,7 +16,7 @@ export default defineTool({
   description:
     "Save a word or phrase to the signed-in user's LinguaScript flashcards. Duplicates for the same word+language are skipped.",
   inputSchema: {
-    word: z.string().min(1).describe("The word or phrase to save."),
+    word: z.string().min(1).describe("The word or phrase to save. Base form: the verb's infinitive, the singular, no article."),
     language: z.string().min(2).describe("ISO language code of the word, e.g. 'fr'."),
     translation: z.string().optional().describe("Optional translation into the user's native language."),
     context: z.string().optional().describe("Optional sentence the word appeared in."),
@@ -27,14 +28,15 @@ export default defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const sb = client(ctx);
     const uid = ctx.getUserId()!;
-    const normalized = word.trim().toLowerCase();
+    const normalized = saveForm(word);
 
     const { data: existing } = await sb
       .from("saved_words")
       .select("id")
       .eq("user_id", uid)
-      .eq("word", normalized)
+      .in("word", [normalized, normalizeToken(normalized)])
       .eq("language", language)
+      .limit(1)
       .maybeSingle();
     if (existing) {
       return {

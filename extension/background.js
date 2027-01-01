@@ -694,11 +694,19 @@ async function saveWord(msg) {
   }
 }
 
+// How a word is SAVED: like normalizeToken, but "l'épuisement" keeps its apostrophe. Same as saveForm() in
+// packages/core/src/review.ts. Matching still uses normalizeToken, which ignores apostrophes.
+function saveForm(raw) {
+  return String(raw || '').replace(/(\p{L})([,;!?…]+)(?=\p{L})/gu, '$1$2 ').toLowerCase().replace(/[’‘`´]/g, "'")
+    .replace(/[.,!?;:"«»()\[\]…，。、！？；：「」『』（）《》〈〉“”¿¡]/g, '').replace(/\s+/g, ' ').trim()
+    .replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '').trim();
+}
+
 async function saveWordOnce(msg) {
   const session = await getValidSession();
   const userId = session.user.id;
   const token = session.access_token;
-  const word = normalizeToken(msg.word);
+  const word = saveForm(msg.word);
   if (!word) return { ok: false, error: 'Empty word' };
 
   // Save into the language the learner is watching in, and only if it's one of
@@ -709,7 +717,7 @@ async function saveWordOnce(msg) {
     getProfile(userId, token),
     getLanguages(session),
     rest(
-      `saved_words?user_id=eq.${userId}&language=eq.${encodeURIComponent(lang)}&word=eq.${encodeURIComponent(word)}&select=id,video_saved_at`,
+      `saved_words?user_id=eq.${userId}&language=eq.${encodeURIComponent(lang)}&word=in.(${[...new Set([word, normalizeToken(word)])].map((w) => encodeURIComponent(`"${w}"`)).join(',')})&select=id,video_saved_at`,
       token
     ),
   ]);
