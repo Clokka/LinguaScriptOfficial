@@ -13,12 +13,13 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { baseWord, coerceDeckState, normalizeToken, type DeckState } from "@/lib/vocab";
 import { getGuestWords } from "@/lib/guestWords";
 import { ownName } from "@/lib/chameleonLevel";
-import { MEANINGS, SIZES, LEVELS, chooseList, chosenList, hasCommon, levelsOf, listName, listsOf, loadList, meaningOf, saveWords, sendToCards, sourceOf, type ListId, type ListWord } from "@/lib/wordLists";
+import { meaningsFrom, SIZES, LEVELS, chooseList, chosenList, hasCommon, levelsOf, listName, listsOf, loadList, meaningOf, saveWords, sendToCards, sourceOf, type ListId, type ListWord } from "@/lib/wordLists";
 import "./discover.css";
 import "./black.css";
 
 const HEX: Record<DeckState, string> = { red: "#FF3B30", orange: "#FF8A00", green: "#34C759" };
-const SAYS: Record<string, string> = { a1: "First words", a2: "Everyday words", b1: "Talking about most things", b2: "Films and news", c1: "Precise words", c2: "Rare words" };
+const SAYS: Record<string, string> = { a1: "First words", a2: "Everyday words", b1: "Talking about most things", b2: "Films and news", c1: "Precise words", c2: "Rare words",
+  n5: "First words", n4: "Everyday words", n3: "Talking about most things", n2: "News and work", n1: "Rare and formal words" };
 const PAGE = 100, BAND = 50, STEP = 5;
 
 export default function WordLists() {
@@ -62,7 +63,7 @@ export default function WordLists() {
   const state = (w: string) => mine?.get(normalizeToken(w));
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? (words ?? []).filter((x) => x.w.toLowerCase().includes(t) || x.m.toLowerCase().includes(t)) : (words ?? []).slice(start);
+    return t ? (words ?? []).filter((x) => x.w.toLowerCase().includes(t) || x.m.toLowerCase().includes(t) || x.r?.includes(t)) : (words ?? []).slice(start);
   }, [words, q, start]);
   const learnt = useMemo(() => (words ?? []).filter((x) => mine?.has(normalizeToken(x.w))).length, [words, mine]);
   const next = useMemo(() => (mine ? (words ?? []).slice(start).filter((x) => !mine.has(normalizeToken(x.w))).slice(0, STEP) : []), [words, mine, start]);
@@ -116,12 +117,12 @@ export default function WordLists() {
       {list.length ? <ul className="cd wl wl-big">{list.slice(0, shown).map((x) => {
         const s = state(x.w), m = found[x.w] || x.m;
         return <li key={x.w}><small>{x.n}</small>
-          <button className="wl-w" aria-expanded={open === x.w} onClick={() => look(x)}><b lang={lang} translate="no">{x.w}</b>{m ? <span className="sb">{m}</span> : open === x.w && <span className="sb">{found[x.w] === undefined ? "Finding the meaning…" : "No meaning yet"}</span>}</button>
+          <button className="wl-w" aria-expanded={open === x.w} onClick={() => look(x)}><b lang={lang} translate="no">{x.w}</b>{x.r && <span className="sb" lang={lang} translate="no">{x.r}</span>}{m ? <span className="sb">{m}</span> : open === x.w && <span className="sb">{found[x.w] === undefined ? "Finding the meaning…" : "No meaning yet"}</span>}</button>
           <button aria-label={`Hear ${x.w}`} onClick={() => speak(x.w, lang)}><Volume2 aria-hidden /></button>
           {s ? <span className="wl-on" style={{ background: HEX[s] }} title={{ red: "New", orange: "Learning", green: "Known" }[s]}><Check aria-hidden /></span>
             : <button className="wl-add" aria-label={`Add ${x.w}`} disabled={!mine || !!busy} onClick={() => keep([x], false)}><Plus aria-hidden /></button>}</li>; })}</ul>
         : <div className="cd"><h2>Nothing here</h2><p className="sb">Try another word.</p></div>}
       {list.length > shown && <button className="big wh" onClick={() => setShown((n) => n + PAGE)}>Show more</button>}
-      <p className="sb wl-src">List: {sourceOf(lang, see)}. Meanings: {MEANINGS}</p></>}
+      <p className="sb wl-src">List: {sourceOf(lang, see)}. Meanings: {meaningsFrom(lang)}</p></>}
   </>);
 }
