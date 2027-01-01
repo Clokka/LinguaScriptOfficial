@@ -41,6 +41,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
   const [activePet, setActivePetState] = useState<string | null>(null);
   const [petCollection, setPetCollection] = useState<string[]>([]);
   const [equipment, setEquipment] = useState<{ pet_id: string; accessory_id: string; equipped: boolean }[]>([]);
+  const [onNow, setOnNow] = useState<Record<string, string[]> | null>(null); // with lent and borrowed things worked out
   const [reaction, setReaction] = useState<ReactionType>("idle");
   const [isCompanionVisible, setIsCompanionVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -122,21 +123,23 @@ export function PetProvider({ children }: { children: ReactNode }) {
     if (!user) { setEquipment([]); return; }
     const { data } = await (supabase as any).from("pet_equipment").select("pet_id, accessory_id, equipped").eq("user_id", user.id);
     if (data) setEquipment(data);
+    const worn = await (supabase as any).rpc("friends_wear");
+    setOnNow(worn.error ? null : Object.fromEntries((worn.data ?? []).filter((w: any) => w.user_id === user.id).map((w: any) => [w.pet_id, w.wear])));
   }, [user]);
   useEffect(() => { void loadWear(); }, [loadWear]);
 
   const setDressed = useCallback(async (petId: string, on: boolean) => {
     if (!user) return false;
     const { error } = await (supabase as any).from("pet_equipment").update({ equipped: on }).eq("user_id", user.id).eq("pet_id", petId);
-    if (!error) setEquipment((all) => all.map((e) => (e.pet_id === petId ? { ...e, equipped: on } : e)));
+    if (!error) { setOnNow(null); setEquipment((all) => all.map((e) => (e.pet_id === petId ? { ...e, equipped: on } : e))); }
     return !error;
   }, [user]);
 
   const { wear, clothes } = useMemo(() => {
     const wear: Record<string, string[]> = {}, clothes: Record<string, string[]> = {};
     for (const e of equipment) { (clothes[e.pet_id] ??= []).push(e.accessory_id); if (e.equipped) (wear[e.pet_id] ??= []).push(e.accessory_id); }
-    return { wear, clothes };
-  }, [equipment]);
+    return { wear: onNow ?? wear, clothes };
+  }, [equipment, onNow]);
 
   const setActivePet = useCallback(async (petId: string) => {
     setActivePetState(petId);

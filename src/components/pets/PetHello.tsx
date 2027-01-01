@@ -4,6 +4,8 @@
 import { useEffect, useState } from "react";
 import { levelColour } from "@/lib/chameleonLevel";
 import { canHaveExtra } from "@/lib/accessories";
+import { SIDE } from "@/lib/giftLines";
+import "./pets.css";
 
 type Tone = ReturnType<typeof levelColour>;
 /** Clothes are part of the picture: "-cap", "-shoes" or "-cap-shoes" (every animal that can wear them has one). */
@@ -22,8 +24,10 @@ export function PetHello({ petId, tone, hello, wear }: { petId: string; tone?: T
     strip.src = `${src}.webp`;
     return () => { on = false; setMoving(false); };
   }, [hello, src]);
+  const side = wear?.find((w) => SIDE.includes(w));
   return (
     <span className="pt-hello" aria-hidden>
+      {side && <img className="pt-side" src={`/gifts/p/${side}.webp`} alt="" />}
       {moving
         ? <img key={`${src}${hello}`} className="mv16" src={`${src}.webp`} alt="" onAnimationEnd={() => setMoving(false)} />
         : <img src={`${src}-still.webp`} alt="" width={240} height={240} />}
