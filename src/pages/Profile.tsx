@@ -92,6 +92,12 @@ export default function Profile() {
     setGoal(lp?.daily_word_goal ?? (prof as any)?.daily_word_goal ?? 5);
     setWords(count ?? 0);
   }, [user, authLoading, lang]);
+  // Links that used to go to the settings page: /profile?open=languages
+  useEffect(() => {
+    if (!user || new URLSearchParams(window.location.search).get("open") !== "languages") return;
+    setBox("languages");
+    navigate("/profile", { replace: true });
+  }, [user, navigate]);
   useEffect(() => { void loadLanguage(); }, [loadLanguage]);
 
   /** Shows the change at once, saves it, and puts the old value back if that fails. */
