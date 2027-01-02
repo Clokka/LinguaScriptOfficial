@@ -25,6 +25,7 @@ const ProLinks = lazy(() => import("@/components/admin/ProLinks").then((m) => ({
 const PetLinks = lazy(() => import("@/components/admin/PetLinks").then((m) => ({ default: m.PetLinks })));
 const PaymentLink = lazy(() => import("@/components/admin/PaymentLink").then((m) => ({ default: m.PaymentLink })));
 const GivePro = lazy(() => import("@/components/admin/GivePro").then((m) => ({ default: m.GivePro })));
+const Testers = lazy(() => import("@/components/admin/Testers").then((m) => ({ default: m.Testers })));
 const CustomFeeds = lazy(() => import("@/components/admin/CustomFeeds").then((m) => ({ default: m.CustomFeeds })));
 const Dictionary = lazy(() => import("@/components/admin/Dictionary").then((m) => ({ default: m.Dictionary })));
 const VideoCache = lazy(() => import("@/components/admin/VideoCache").then((m) => ({ default: m.VideoCache })));
@@ -149,10 +150,10 @@ const Message = ({ title, text, children }: { title: string; text: string; child
 );
 
 function Campaigns() {
-  const [view, setView] = useState<"chameleon" | "pro" | "pets">("chameleon");
+  const [view, setView] = useState<"testers" | "chameleon" | "pro" | "pets">("testers");
   return <div className="space-y-3">
-    <SubTabs<"chameleon" | "pro" | "pets"> value={view} onChange={setView} items={[["chameleon", "Pro + pet"], ["pro", "Pro gift"], ["pets", "Pet gift"]]} />
-    {view === "chameleon" ? <ChameleonLinks /> : view === "pro" ? <ProLinks /> : <PetLinks />}
+    <SubTabs<"testers" | "chameleon" | "pro" | "pets"> value={view} onChange={setView} items={[["testers", "Testers"], ["chameleon", "Pro + pet"], ["pro", "Pro gift"], ["pets", "Pet gift"]]} />
+    {view === "testers" ? <Testers /> : view === "chameleon" ? <ChameleonLinks /> : view === "pro" ? <ProLinks /> : <PetLinks />}
   </div>;
 }
 

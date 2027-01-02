@@ -8,7 +8,7 @@
 //      learner goes straight back to their video.
 import { useSyncExternalStore } from "react";
 
-const QUIET_PAGES = /^\/(auth|onboarding|reset-password|hq|partners|admin|teacher|for-schools|schools|gift|pro-gift|pro-chameleon|thechameleonmethod)(\/|$)/;
+const QUIET_PAGES = /^\/(auth|onboarding|reset-password|hq|partners|admin|teacher|for-schools|schools|gift|pro-gift|pro-chameleon|try|thechameleonmethod)(\/|$)/;
 const EXT_TAB_KEY = "ls.extSignInTab";
 
 /** Called when a page is opened with ?ext=1 (ExtensionAccountSync). */

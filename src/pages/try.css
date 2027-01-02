@@ -1,0 +1,16 @@
+/* The tester page (/try), on top of discover.css and black.css: <div className="fh dk bk tp">. */
+.fh.bk.tp{min-height:100dvh;padding-bottom:0;text-align:center}
+.tp main{max-width:430px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:max(28px,env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom))}
+.tp h1{font-size:36px;font-weight:900;line-height:1.1;text-wrap:balance}
+.tp .tp-s{color:#C9CDD2;font-size:18px}.tp .tp-s b{color:#fff;font-weight:900}
+.tp .tp-pet{display:flex;flex-direction:column;align-items:center}
+.tp .tp-pet img{width:190px;height:auto}
+.tp .tp-say{position:relative;z-index:1;margin-bottom:-52px}
+.tp .tp-say{background:#fff;color:#09090B;border-radius:22px 22px 22px 6px;padding:9px 18px;font-size:20px;font-weight:900;line-height:1.15}
+.tp .tp-say small{display:block;font-size:14px;font-weight:700}
+.tp .tp-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tp .tp-pick .pill{min-height:54px;padding:0 6px;font-size:16px}
+.tp .tp-ok{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}
+.tp .tp-ok input{width:22px;height:22px;accent-color:#34C759;flex:none}
+.tp .big{min-height:60px}
+.tp .tp-n{color:#C9CDD2;font-size:15px;text-wrap:balance}.tp .tp-n a{color:#fff;font-weight:900;text-decoration:underline}
