@@ -190,7 +190,7 @@ ${cta(l)}
 ` + script(l, n, cfg) + foot() + "</body></html>";
 }
 
-const cta = (l) => { const from = `words-${(l.slug || "hub")}`; return `<div class="cta card"><p>Turn these words into flashcards<span>Free. LinguaScript colours every ${esc(l.name)} word you see by how well you know it.</span></p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" data-cta="flashcards" href="/auth?mode=signup&amp;from=${from}&amp;next=%2Fflashcards%2Fcommon">Make my flashcards</a><a class="btn ghost" data-cta="watch" href="/discover?from=${from}">Watch ${esc(l.name)} videos</a></div></div>`; };
+const cta = (l) => { const from = `words-${(l.slug || "hub")}`; return `<div class="cta card"><p>Turn these words into flashcards<span>Free. LinguaScript colours every ${esc(l.name)} word you see by how well you know it.</span></p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" data-cta="flashcards" href="/auth?mode=signup&amp;from=${from}&amp;next=${encodeURIComponent(l.code ? `/lists?see=common&lang=${l.code}` : "/lists?see=common")}">Make my flashcards</a><a class="btn ghost" data-cta="watch" href="/discover?from=${from}">Watch ${esc(l.name)} videos</a></div></div>`; };
 
 function script(l, n, cfg) {
   const tones = Object.fromEntries(Object.keys(TONES).map((t) => [t, chameleon(t, 58)]));

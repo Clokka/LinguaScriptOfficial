@@ -68,6 +68,8 @@ interface LanguageContextType {
   /** @deprecated alias for `languageContext`. Prefer `languageContext`. */
   learningLanguage: string;
   setLearningLanguage: (lang: string) => void;
+  /** The signed-in learner's own language has loaded (or nobody is signed in). */
+  ready: boolean;
   /** BCP-47 voice tag derived from `languageContext`. */
   ttsLang: string;
   /** Pro subscription flag (read from profiles.is_pro). */
@@ -90,6 +92,7 @@ export const LanguageContext = createContext<LanguageContextType>({
   languageContext: "fr",
   learningLanguage: "fr",
   setLearningLanguage: () => {},
+  ready: false,
   ttsLang: "fr-FR",
   isPro: false,
   isContentLocked: () => false,
@@ -285,6 +288,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
         languageContext,
         learningLanguage: languageContext, // back-compat alias
         setLearningLanguage,
+        ready,
         ttsLang,
         isPro,
         isContentLocked,

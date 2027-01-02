@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { GetExtension } from "@/components/GetExtension";
 import { Seo, SITE_URL } from "@/components/Seo";
 import { MarketingLayout, H2, H3 } from "@/components/marketing/MarketingLayout";
 import { LearningSteps, VideoShowcase } from "@/components/premium/BrandExperience";
@@ -388,13 +389,20 @@ export const ChromeExtensionPage = make({
   heading: "Try the LinguaScript Chrome extension",
   intro: (
     <>
-      The extension puts the whole method over the player you already use: two subtitle tracks,
-      clickable words, and a deck that syncs with your account on the web and mobile apps.
+      Watch Netflix or YouTube with subtitles in two languages, and tap the words you want to
+      learn.
     </>
   ),
   jsonLd: softwareJsonLd,
   body: (
     <>
+      <GetExtension />
+      <H2>How it works</H2>
+      <ol className="list-decimal space-y-2 pl-6">
+        <li>Add LinguaScript to Chrome on your laptop.</li>
+        <li>Open a film on Netflix or YouTube.</li>
+        <li>Tap a word to see what it means and save it. New words are red, and they turn green as you learn them.</li>
+      </ol>
       <H2>What it does</H2>
       <ul className="list-disc space-y-2 pl-6">
         <li>Dual subtitles on Netflix and YouTube.</li>
@@ -402,17 +410,6 @@ export const ChromeExtensionPage = make({
         <li>Click-to-translate with pronunciation in the content's language.</li>
         <li>Native subtitles are restored automatically if anything fails, so you're never left blank.</li>
       </ul>
-      <H2>Getting started</H2>
-      <ol className="list-decimal space-y-2 pl-6">
-        <li>
-          <Link to="/auth" className="text-primary underline">
-            Create a free account
-          </Link>
-          .
-        </li>
-        <li>Install the extension and sign in with the same account.</li>
-        <li>Play something. The overlay appears once the subtitles are ready.</li>
-      </ol>
     </>
   ),
 });

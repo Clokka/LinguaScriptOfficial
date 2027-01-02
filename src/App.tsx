@@ -93,7 +93,6 @@ const Watch = lazy(() => import("./pages/Watch"));
 const Flashcards = lazy(() => import("./pages/Flashcards"));
 const StarterDeck = lazy(() => import("./pages/StarterDeck"));
 const WordLists = lazy(() => import("./pages/WordLists"));
-const CommonWordsDeck = lazy(() => import("./pages/CommonWordsDeck"));
 const Vocabulary = lazy(() => import("./pages/Vocabulary"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Story = lazy(() => import("./pages/Story"));
@@ -185,7 +184,7 @@ const APP_ROUTES = (
                 <Route path="/watch/:id" element={<Watch />} />
                 <Route path="/flashcards" element={<Flashcards />} />
                 <Route path="/flashcards/starter/:slug" element={<StarterDeck />} />
-                <Route path="/flashcards/common" element={<CommonWordsDeck />} />
+                <Route path="/flashcards/common" element={<Navigate to="/lists?see=common" replace />} />
                 <Route path="/lists" element={<WordLists />} />
                 <Route path="/vocabulary" element={<Vocabulary />} />
                 <Route path="/write" element={<Write />} />

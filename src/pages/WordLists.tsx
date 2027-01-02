@@ -24,9 +24,11 @@ const PAGE = 100, BAND = 50, STEP = 5;
 export default function WordLists() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-  const { speak, learningLanguage } = useLanguage();
-  const lang = (learningLanguage || "fr").toLowerCase();
+  const { speak, learningLanguage, setLearningLanguage, ready } = useLanguage();
   const [params, setParams] = useSearchParams();
+  // ?lang= comes from our word list pages: the list they were reading decides the language.
+  const asked = hasCommon(params.get("lang") ?? "") ? params.get("lang")! : "";
+  const lang = (asked || learningLanguage || "fr").toLowerCase();
   const all = listsOf(lang), see = all.find((l) => l === params.get("see"));
   const [mine, setMine] = useState<Map<string, DeckState> | null>(null);
   const [words, setWords] = useState<ListWord[] | null>(null);
@@ -37,6 +39,13 @@ export default function WordLists() {
   const [open, setOpen] = useState("");
   const [found, setFound] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
+
+  useEffect(() => {
+    if (!asked || authLoading || !ready) return;
+    if (asked !== learningLanguage) setLearningLanguage(asked);
+    else setParams((p) => { p.delete("lang"); return p; }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, authLoading, ready, learningLanguage]);
 
   const loadMine = useCallback(async () => {
     const m = new Map<string, DeckState>();

@@ -22,7 +22,7 @@ interface Props {
   studyTo?: string;
 }
 
-export function FrequencyCoverageCard({ language, studyTo = "/flashcards/common" }: Props) {
+export function FrequencyCoverageCard({ language, studyTo = "/lists?see=common" }: Props) {
   const [bands, setBands] = useState<CoverageBand[]>([]);
 
   useEffect(() => {

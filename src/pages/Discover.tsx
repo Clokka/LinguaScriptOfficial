@@ -2,7 +2,7 @@
 // The list and levels are ours (public/brand/film-picks.json), covers and places come from the `films`
 // edge function (TMDB, JustWatch), and the order comes from src/lib/filmPicks.ts.
 // Your own videos live at /my-videos; languages are on /profile.
-import { BetaTag } from "@/components/BetaTag";
+import { BetaNote, BetaTag } from "@/components/BetaTag";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -274,6 +274,7 @@ export default function Discover() {
         {user
           ? <section className="end"><div><h2>Your own videos</h2><p>Carry on with a video, or add one from YouTube.</p></div><Link className="b2" to="/my-videos">My videos</Link></section>
           : <section className="end"><div><h2>Save the words you hear</h2><p>Free. They turn into flashcards.</p></div><Link className="b2" to={signup}>Start free</Link></section>}
+        <BetaNote className="mt-8" />
         <p className="cr">Covers from TMDB. Where to watch from JustWatch.<br />LinguaScript isn’t endorsed or certified by TMDB.</p>
       </main>
 
