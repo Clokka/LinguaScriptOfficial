@@ -291,22 +291,6 @@ const LandingPage4 = () => {
           look different.
         </p>
 
-        {/*
-          TODO(rowan): real testimonials + store ratings.
-          Deliberately left as visible placeholders rather than invented quotes —
-          fabricated social proof is checkable and would undermine the page.
-          Supply names, quotes, and permission and these become real cards.
-        */}
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="rounded-xl border border-dashed border-white/12 p-6 text-sm text-white/25"
-            >
-              Testimonial slot {i} — awaiting a real beta quote.
-            </div>
-          ))}
-        </div>
       </Section>
 
       {/* ── 5. CALL TO ACTION ── */}
