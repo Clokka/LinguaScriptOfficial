@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Mail, Lock, User } from "lucide-react";
+import { BetaTag } from "@/components/BetaTag";
 import { BrandMark } from "@/components/BrandMark";
 import { useToast } from "@/hooks/use-toast";
 import { useT } from "@/i18n";
@@ -382,7 +383,8 @@ const Auth = () => {
       <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-8">
           <div className="flex justify-end mb-2"><UiLanguageSwitcher /></div>
-          <BrandMark variant="lockup" size={44} className="mx-auto mb-5" />
+          <BrandMark variant="lockup" size={44} className="mx-auto mb-3" />
+          <p className="mb-5 text-foreground"><BetaTag /></p>
           <h1 className="text-3xl font-bold text-foreground">
             {forgotMode ? t("resetPasswordTitle") : isLogin ? t("welcomeBack") : t("joinLs")}
           </h1>
