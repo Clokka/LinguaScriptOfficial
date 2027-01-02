@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { PETS, getPetById } from "@/lib/pets";
-import { GIFT_EXTRAS, canHaveExtra } from "@/lib/accessories";
+import { GIFT_EXTRAS, canHaveExtra, isShoe } from "@/lib/accessories";
 
 const PetStage = lazy(() => import("@/components/pets/PetStage"));
 
@@ -11,8 +11,9 @@ export interface Gift { petId: string; extras: string[] }
 /** Choose the animal and what comes with it; the 3D picture is what the person will unwrap. */
 export function GiftPicker({ gift, onChange }: { gift: Gift; onChange: (g: Gift) => void }) {
   const pickPet = (petId: string) => onChange({ petId, extras: gift.extras.filter((e) => canHaveExtra(petId, e)) });
+  // One pair of shoes at a time: picking another pair swaps them.
   const toggle = (id: string) =>
-    onChange({ ...gift, extras: gift.extras.includes(id) ? gift.extras.filter((e) => e !== id) : [...gift.extras, id] });
+    onChange({ ...gift, extras: gift.extras.includes(id) ? gift.extras.filter((e) => e !== id) : [...gift.extras.filter((e) => !(isShoe(id) && isShoe(e))), id] });
 
   return (
     <div className="grid gap-4 sm:grid-cols-[240px_1fr]">

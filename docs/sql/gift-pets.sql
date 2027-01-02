@@ -103,7 +103,7 @@ BEGIN
   -- Accessory id -> slot: keep in step with src/lib/accessories.ts (flowers aren't worn).
   INSERT INTO public.pet_equipment (user_id, pet_id, slot, accessory_id)
   SELECT _uid, r.pet_id, s.slot, s.id
-  FROM (VALUES ('sneakers', 'feet'), ('trucker_hat', 'head')) AS s(id, slot)
+  FROM (VALUES ('sneakers', 'feet'), ('shark_yellow', 'feet'), ('shark_mint', 'feet'), ('shark_pink', 'feet'), ('shark_grey', 'feet'), ('trucker_hat', 'head')) AS s(id, slot)
   WHERE s.id = ANY (r.accessories)
   ON CONFLICT (user_id, pet_id, slot) DO UPDATE SET accessory_id = EXCLUDED.accessory_id, equipped = true;
 

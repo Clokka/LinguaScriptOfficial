@@ -19,6 +19,15 @@ export const ACCESSORIES: AccessoryMeta[] = [
     glbFile: "/accessories/Sneakers.glb",
     perLimb: true,
   },
+  // Our own models (Jan 2027), the same slide in four colours so two friends can match.
+  ...(["yellow", "mint", "pink", "grey"] as const).map((colour): AccessoryMeta => ({
+    id: `shark_${colour}`,
+    name: `Shark slides, ${colour}`,
+    emoji: "🦈",
+    slot: "feet",
+    glbFile: `/accessories/SharkSlides-${colour}.glb`,
+    perLimb: true,
+  })),
   {
     id: "trucker_hat",
     name: "Trucker Hat",
@@ -40,5 +49,8 @@ export const GIFT_EXTRAS: { id: string; name: string; emoji: string }[] = [
 
 const NO_FEET = ["herring", "inkfish", "taipan"];
 
+/** Anything worn on the feet. An animal wears one pair at a time. */
+export const isShoe = (id: string) => getAccessoryById(id)?.slot === "feet";
+
 /** A fish, a squid and a snake can't wear shoes. */
-export const canHaveExtra = (petId: string, extraId: string) => extraId !== "sneakers" || !NO_FEET.includes(petId);
+export const canHaveExtra = (petId: string, extraId: string) => !isShoe(extraId) || !NO_FEET.includes(petId);

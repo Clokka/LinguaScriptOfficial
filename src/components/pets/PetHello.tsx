@@ -3,13 +3,16 @@
 // from the .glb files. No live 3D, so nothing runs while nobody touches him. Rules: brand/README.md.
 import { useEffect, useState } from "react";
 import { levelColour } from "@/lib/chameleonLevel";
-import { canHaveExtra } from "@/lib/accessories";
+import { canHaveExtra, isShoe } from "@/lib/accessories";
 import { SIDE } from "@/lib/giftLines";
 import "./pets.css";
 
 type Tone = ReturnType<typeof levelColour>;
-/** Clothes are part of the picture: "-cap", "-shoes" or "-cap-shoes" (every animal that can wear them has one). */
-const dressed = (petId: string, wear: string[] = []) => `${wear.includes("trucker_hat") ? "-cap" : ""}${wear.includes("sneakers") && canHaveExtra(petId, "sneakers") ? "-shoes" : ""}`;
+/** Clothes are part of the picture: "-cap", then "-shoes" or "-shark-yellow" (every animal that can wear them has one). */
+const dressed = (petId: string, wear: string[] = []) => {
+  const shoe = wear.find((w) => isShoe(w) && canHaveExtra(petId, w));
+  return `${wear.includes("trucker_hat") ? "-cap" : ""}${!shoe ? "" : shoe === "sneakers" ? "-shoes" : `-${shoe.replace("_", "-")}`}`;
+};
 export const helloPicture = (petId: string, tone: Tone = "green", wear?: string[]) => `/pets/hello/${petId === "chameleon" ? `chameleon-${tone}` : petId}${dressed(petId, wear)}`;
 
 /** `hello` goes up by one each time he should say hello. 0 = stay still. */
