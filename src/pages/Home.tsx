@@ -30,7 +30,7 @@ async function loadRows(userId: string, lang: string): Promise<Row[]> {
   const out: Row[] = [];
   for (let from = 0; from < 20000; from += 1000) {
     const page = (cols: string) => supabase.from("saved_words").select(cols).eq("user_id", userId).eq("language", lang)
-      .order("created_at", { ascending: false }).range(from, from + 999) as unknown as Promise<{ data: unknown[] | null; error: unknown }>;
+      .order("created_at", { ascending: false }).order("id").range(from, from + 999) as unknown as Promise<{ data: unknown[] | null; error: unknown }>;
     let { data, error } = await page(COLS);
     if (error) ({ data, error } = await page(COLS.replace(", green_revealed_at", ""))); // older databases have no green_revealed_at
     if (error || !data) break;
