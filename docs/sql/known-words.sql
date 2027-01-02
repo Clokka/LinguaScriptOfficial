@@ -2,6 +2,9 @@
 --   Fast track: the most used words, as many as the level's target.
 --   CEFR: every word of the levels BELOW theirs. Their own level is what they are working through, so the bar can climb.
 -- A word that was added for them and never practised turns green too. A word they practised keeps its colour.
+-- Without this, adding thousands of words takes longer than the 8 seconds the app allows.
+CREATE INDEX IF NOT EXISTS saved_words_apostrophe_idx ON public.saved_words (user_id, language) WHERE word LIKE '%''%';
+
 CREATE OR REPLACE FUNCTION public.mark_known_words(_user uuid, _language text, _level text, _mode text)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE
@@ -10,9 +13,13 @@ DECLARE
   mine integer := array_position(levels, lower(coalesce(_level,'')));
   below integer := CASE WHEN mine > 1 THEN public.cefr_cumulative_target(levels[mine - 1]) ELSE 0 END;
   n integer;
+  added integer;
 BEGIN
   IF mine IS NULL THEN RETURN 0; END IF;
-  WITH known AS (
+  -- Two steps, not one upsert: the live trigger saved_words_tidy can turn "dont" into "don't", so two list words may become one row.
+  CREATE TEMP TABLE IF NOT EXISTS _known (word text, translation text, rank integer, cefr_level text) ON COMMIT DROP;
+  TRUNCATE pg_temp._known;
+  INSERT INTO pg_temp._known
     SELECT cv.word, cv.translation, cv.rank, cv.cefr_level
       FROM public.core_vocabulary cv
      WHERE cv.language = _language
@@ -20,18 +27,24 @@ BEGIN
                 THEN array_position(levels, cv.cefr_level) < mine
                   -- "est" and "suis" are in no level list, only "être" is. The common ones count as known too.
                   OR (cv.cefr_level IS NULL AND cv.rank <= below)
-                ELSE cv.rank <= target END
-  ), done AS (
-    INSERT INTO public.saved_words AS sw
-      (user_id, word, translation, language, state, state_changed_at, green_revealed_at, next_review, frequency_rank, frequency_level)
-    SELECT _user, k.word, coalesce(k.translation,''), _language, 'green', now(), now(), DATE '2999-01-01', k.rank, k.cefr_level
-      FROM known k
-    ON CONFLICT (user_id, word, language) DO UPDATE
-       SET state = 'green', state_changed_at = now(), green_revealed_at = now(), next_review = DATE '2999-01-01'
-     WHERE sw.state = 'red' AND sw.review_count = 0 AND sw.times_correct = 0
-    RETURNING 1
-  )
-  SELECT count(*) INTO n FROM done;
+                ELSE cv.rank <= target END;
+
+  UPDATE public.saved_words sw
+     SET state = 'green', state_changed_at = now(), green_revealed_at = now(), next_review = DATE '2999-01-01'
+    FROM pg_temp._known k
+   WHERE sw.user_id = _user AND sw.language = _language AND sw.word = k.word
+     AND sw.state = 'red' AND sw.review_count = 0 AND sw.times_correct = 0;
+  GET DIAGNOSTICS n = ROW_COUNT;
+
+  INSERT INTO public.saved_words
+    (user_id, word, translation, language, state, state_changed_at, green_revealed_at, next_review, frequency_rank, frequency_level)
+  SELECT _user, k.word, coalesce(k.translation,''), _language, 'green', now(), now(), DATE '2999-01-01', k.rank, k.cefr_level
+    FROM pg_temp._known k
+   WHERE NOT EXISTS (SELECT 1 FROM public.saved_words s WHERE s.user_id = _user AND s.language = _language AND s.word = k.word)
+   ORDER BY (k.word LIKE '%''%'), k.rank  -- plain words first, so "la" is saved before "l'a"
+  ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS added = ROW_COUNT;
+  n := n + added;
   RETURN n;
 END $function$;
 REVOKE ALL ON FUNCTION public.mark_known_words(uuid, text, text, text) FROM PUBLIC, anon, authenticated;

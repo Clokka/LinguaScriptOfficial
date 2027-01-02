@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { BetaTag } from "@/components/BetaTag";
-import { StoreBadges } from "@/components/landing/StoreBadges";
+import { BetaNote, BetaTag } from "@/components/BetaTag";
+import { GetExtension } from "@/components/GetExtension";
 import { GreenMoment } from "@/components/landing/GreenMoment";
 import { MagneticButton } from "@/components/landing/MagneticButton";
 import { LiveWordmark } from "@/components/landing/LiveWordmark";
@@ -124,7 +124,7 @@ const LandingPage4 = () => {
 
         {/* Glass band #1 — no deck colour behind it, so blur costs us nothing. */}
         <motion.div initial="hidden" animate="visible" custom={3} variants={reveal}>
-          <StoreBadges className="mb-5" />
+          <GetExtension className="mb-5" />
           <p className="text-xs text-white/35">
             Free to start · No card required
           </p>
@@ -315,11 +315,12 @@ const LandingPage4 = () => {
         </MagneticButton>
 
         <div className="mt-10">
-          <StoreBadges />
+          <GetExtension />
         </div>
       </Section>
 
       <footer className="border-t border-white/[0.06] py-10">
+        <BetaNote className="mb-8 px-6 text-white/55" />
         <div className="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4">
           <Wordmark className="text-sm" />
           <p className="text-xs text-white/30">

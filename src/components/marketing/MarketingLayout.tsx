@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BetaTag } from "@/components/BetaTag";
+import { BetaNote, BetaTag } from "@/components/BetaTag";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
 
@@ -71,6 +71,7 @@ export function MarketingLayout({
       </main>
 
       <footer className="border-t border-border/60 py-10">
+        <BetaNote className="mb-8 px-6 text-muted-foreground" />
         <div className="mx-auto grid max-w-4xl gap-8 px-6 text-sm text-muted-foreground sm:grid-cols-3">
           <div>
             <p className="mb-3 font-semibold text-foreground">Learn</p>

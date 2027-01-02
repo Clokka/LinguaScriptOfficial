@@ -6,14 +6,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Mail, Lock, User } from "lucide-react";
-import { BetaTag } from "@/components/BetaTag";
+import { BetaNote, BetaTag } from "@/components/BetaTag";
 import { BrandMark } from "@/components/BrandMark";
 import { useToast } from "@/hooks/use-toast";
 import { useT } from "@/i18n";
 import { UiLanguageSwitcher } from "@/components/UiLanguageSwitcher";
 import { applyGuestOnboarding } from "@/lib/guestOnboarding";
 import { GOOGLE_WEB_CLIENT_ID, canUseGoogleButton, googleCredentialHash, loadGoogleScript, makeNonce, signInWithGoogleCredential, signInWithGoogleRedirect, startBrandedGoogleRedirect, takeBrandedGoogleReturn } from "@/lib/googleSignIn";
-import { isGift } from "@/lib/giftLink";
+import { isGift, realNext } from "@/lib/giftLink";
 import { isPhoneGoogleState, phoneGoogleReturn } from "@linguascript/core/phoneGoogle";
 
 function GoogleIcon() {
@@ -69,7 +69,7 @@ const Auth = () => {
   const [searchParams] = useSearchParams();
   const inviteToken = searchParams.get("invite");
   // ?next= is the name; ?redirect= is still used by some links. Only our own pages are honoured.
-  const wanted = searchParams.get("next") || searchParams.get("redirect") || "";
+  const wanted = realNext(searchParams.get("next") || searchParams.get("redirect") || "", searchParams.get("from"));
   const next = /^\/(?![\/\\])/.test(wanted) ? wanted : inviteToken ? "/classes" : "/discover";
   const { toast } = useToast();
   const phoneState = searchParams.get("phone");
@@ -136,7 +136,7 @@ const Auth = () => {
     const done = Boolean((prof as any)?.onboarded || (prof as any)?.cef_level)
       || (!!u.user && await applyGuestOnboarding(u.user.id));
     if (done) { try { localStorage.removeItem("ls.onboardingState.v1"); } catch { /* ignore */ } }
-    // Gifts and the demo carry on where they stopped; onboarding comes after.
+    // Gifts, the demo and word lists carry on where they stopped; onboarding comes after.
     navigate(done || isGift(next) ? next : "/onboarding", { replace: true });
   };
 
@@ -530,6 +530,7 @@ const Auth = () => {
             </>
           )}
         </p>
+        <BetaNote className="mt-6 text-muted-foreground" />
       </div>
     </div>
   );

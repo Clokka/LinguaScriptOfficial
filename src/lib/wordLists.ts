@@ -58,7 +58,9 @@ let native: { user: string; lang: string } | null = null;
 async function nativeOf(user: string | undefined) {
   if (!user) return (navigator.language || "en").slice(0, 2).toLowerCase();
   if (native?.user === user) return native.lang;
-  const { data } = await supabase.from("profiles").select("native_language").eq("user_id", user).maybeSingle();
+  const { data } = await supabase.from("profiles").select("native_language, onboarded, cef_level").eq("user_id", user).maybeSingle();
+  // Someone new hasn't told us their language yet, and the account says English until they do.
+  if (!data?.onboarded && !data?.cef_level) return (navigator.language || "en").slice(0, 2).toLowerCase();
   native = { user, lang: data?.native_language || "en" };
   return native.lang;
 }
