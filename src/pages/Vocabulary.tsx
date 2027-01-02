@@ -111,7 +111,7 @@ export default function Vocabulary() {
           .select("id, word, translation, state, state_changed_at, created_at, context, lemma, lemma_translation, is_inflected")
           .eq("user_id", user.id)
           .eq("language", lang)
-          .order("created_at", { ascending: false })
+          .order("created_at", { ascending: false }).order("id")
           .range(from, from + pageSize - 1);
         if (error) { if (alive && !rows.length) setFailed(true); break; }
         const batch = ((data as any[]) || []).map((w) => ({ ...w, state: coerceDeckState(w.state) })) as DeckWord[];

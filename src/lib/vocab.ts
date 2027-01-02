@@ -140,6 +140,7 @@ export async function loadDeckIndex(
       .select(withGold ? `${DECK_BASE_COLUMNS}, ${DECK_GOLD_COLUMNS}` : DECK_BASE_COLUMNS)
       .eq("user_id", userId)
       .eq("language", language)
+      .order("id") // without an order, pages can overlap and words lose their colour
       .range(from, from + pageSize - 1);
 
   while (true) {

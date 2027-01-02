@@ -27,14 +27,12 @@ import {
 import { track } from "@/lib/analytics";
 import { playDing } from "@/lib/sound";
 import { LineBlastOverlay } from "@/components/LineBlastOverlay";
-import { GoldenDust, type DustAnchor } from "./GoldenDust";
 import {
   COMBO_CAP,
   PRAISE,
   prefersReducedMotion,
   floatXpText,
   confettiCountForCombo,
-  goldSweep,
   scatterClones,
   makeConfettiBurst,
   type ConfettiBurst,
@@ -126,8 +124,6 @@ export const SubtitleOverlay = ({
 
   /** Words claimed during this line, so they flip to green without a refetch. */
   const [justClaimed, setJustClaimed] = useState<Set<string>>(new Set());
-  const [dustAnchors, setDustAnchors] = useState<DustAnchor[]>([]);
-  const wordElsRef = useRef<Map<string, HTMLElement>>(new Map());
   /**
    * Lines already counted toward the decay threshold. Without this, every
    * React re-render would call touch_gold_word again and push a word past
@@ -203,30 +199,6 @@ export const SubtitleOverlay = ({
     }
   }, [goldTokens, primaryText, deck, user]);
 
-  // Feed the shared dust canvas the on-screen position of each gold word.
-  useEffect(() => {
-    if (goldTokens.size === 0) {
-      setDustAnchors([]);
-      return;
-    }
-    const measure = () => {
-      const next: DustAnchor[] = [];
-      for (const token of goldTokens) {
-        const el = wordElsRef.current.get(token);
-        if (el) next.push({ key: token, rect: el.getBoundingClientRect() });
-      }
-      setDustAnchors(next);
-    };
-    measure();
-    // Subtitles move with the player chrome; re-measure rather than drift.
-    const id = window.setInterval(measure, 500);
-    window.addEventListener("resize", measure);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener("resize", measure);
-    };
-  }, [goldTokens, primaryText]);
-
   // ── Line Blast ───────────────────────────────────────────────────────────
   // Identical to /landingpage4 by construction: every constant, timing and
   // string comes from src/lib/lineBlast.ts, which the demo also imports.
@@ -270,8 +242,6 @@ export const SubtitleOverlay = ({
     const reduced = prefersReducedMotion();
     comboRef.current = Math.min(comboRef.current + 1, COMBO_CAP);
     const combo = comboRef.current;
-
-    if (!reduced) goldSweep(lineRef.current);
 
     window.setTimeout(() => {
       if (!reduced) scatterClones(stageRef.current, lineRef.current, fxRef.current);
@@ -440,10 +410,6 @@ export const SubtitleOverlay = ({
       return (
         <span
           key={index}
-          ref={(el) => {
-            if (isGold && el) wordElsRef.current.set(token, el);
-            else if (!isGold) wordElsRef.current.delete(token);
-          }}
           data-tour={wordData ? "subtitle-word" : undefined}
           className={cn(
             "subtitle-word inline-flex items-baseline transition-colors duration-500",
@@ -455,11 +421,7 @@ export const SubtitleOverlay = ({
           )}
           style={
             deckColor
-              ? {
-                  color: deckColor,
-                  // The glow is what sells "claimable" before the dust loads.
-                  textShadow: isGold ? `0 0 14px ${GOLD.glow}` : undefined,
-                }
+              ? { color: deckColor } // gold is a plain colour too: no glow, no dust (Rowan, 2 Jan 2027)
               : undefined
           }
           onClick={(e) => {
@@ -550,10 +512,6 @@ export const SubtitleOverlay = ({
           placement="inline"
         />
       </div>
-
-      {/* One canvas for every gold word on screen — see GoldenDust. */}
-      {dustAnchors.length > 0 && <GoldenDust anchors={dustAnchors} />}
-
 
       {selectedWord && (
         <WordPopup
