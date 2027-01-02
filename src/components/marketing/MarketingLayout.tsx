@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { BetaTag } from "@/components/BetaTag";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
 
@@ -24,9 +25,12 @@ export function MarketingLayout({
     <div className="min-h-screen ls-cinema text-foreground">
       <header className="border-b border-border/60">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <Link to="/" aria-label="LinguaScript home">
-            <BrandMark variant="lockup" size={32} />
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link to="/" aria-label="LinguaScript home">
+              <BrandMark variant="lockup" size={32} />
+            </Link>
+            <BetaTag />
+          </div>
           <nav className="flex items-center gap-4 text-sm text-muted-foreground">
             <Link to="/blog" className="hover:text-foreground">
               Blog

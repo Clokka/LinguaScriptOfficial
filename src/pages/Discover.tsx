@@ -2,6 +2,7 @@
 // The list and levels are ours (public/brand/film-picks.json), covers and places come from the `films`
 // edge function (TMDB, JustWatch), and the order comes from src/lib/filmPicks.ts.
 // Your own videos live at /my-videos; languages are on /profile.
+import { BetaTag } from "@/components/BetaTag";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -231,7 +232,7 @@ export default function Discover() {
   return (
     <div className="fh dk">
       <Seo title="Films and series at your level" description="Pick a language and a level, and see which films and series to watch, and where." path="/discover" />
-      <header className="nav"><Link to="/" className="logo" translate="no">Lingua<i>Script</i></Link>{user && <FilmTopLinks />}
+      <header className="nav"><Link to="/" className="logo"><span translate="no">Lingua<i>Script</i></span><BetaTag className="!ml-2 align-middle max-[899px]:!ml-0 max-[899px]:block max-[899px]:w-fit" /></Link>{user && <FilmTopLinks />}
         <select aria-label="Language you’re learning" value={lang} translate="no" onChange={(e) => { touched.current = true; setLang(e.target.value); try { localStorage.setItem("ls.films.lang", JSON.stringify(e.target.value)); } catch { /* private window */ } setHero(""); setAll(false); track("film_taste_changed", { language: LANGS[e.target.value] }); }}>
           {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         {!user && <Link className="cta" to={signup}>Start free</Link>}
