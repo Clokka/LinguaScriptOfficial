@@ -203,7 +203,8 @@
       onAutoPause: live.setAutoPause,
       getAutoPause: live.getAutoPause,
       onToggleOverlay: live.setVisible,
-      extraButtons: [{ label: '📄 Subtitles', title: 'Load a subtitle file (.srt, .vtt, .ass) for this video', onClick: pickFile }],
+      // Where the player's own subtitles are read (Disney+), nobody needs a file.
+      extraButtons: site.cueSelector ? [] : [{ label: '📄 Subtitles', title: 'Load a subtitle file (.srt, .vtt, .ass) for this video', onClick: pickFile }],
       extraLinks: [{ label: '📚 Flashcards', href: 'https://linguascript.co.uk/flashcards' }],
     });
     C.attachKeyboardShortcuts({ seekBack, seekRepeat, seekForward, onAutoPause: live.setAutoPause, getAutoPause: live.getAutoPause });
@@ -216,7 +217,7 @@
     live.start(panelListEl);
     poll = setInterval(() => { if (timed() || site.cueSelector) live.poke(); }, 250);
     setTimeout(() => {
-      if (mounted && !live.hasText()) C.setStatus(`Turn on subtitles in ${site.name}, or press 📄 to load a subtitle file`);
+      if (mounted && !live.hasText()) C.setStatus(`Turn on subtitles in ${site.name}${site.cueSelector ? '' : ', or press 📄 to load a subtitle file'}`);
     }, 12000);
   }
 
@@ -225,7 +226,7 @@
     clearInterval(poll); poll = null;
     live.stop();
     stopLayout?.(); stopLayout = null;
-    ['ls-overlay', 'ls-controls', 'ls-panel', 'ls-toast', 'ls-goal-card'].forEach((id) => document.getElementById(id)?.remove());
+    ['ls-overlay', 'ls-controls', 'ls-panel', 'ls-toast', 'ls-goal-card', 'ls-lang-offer'].forEach((id) => document.getElementById(id)?.remove());
     C.closeCard(); C.stopWordsRefresh();
   }
 
@@ -248,6 +249,8 @@
   // video is on the page (live streams have an Infinity duration).
   let missing = 0;
   setInterval(() => {
+    // Choosing a film, not watching one: take everything off the page at once.
+    if (site.watchPath && !site.watchPath.test(location.pathname)) { missing = 0; unmount(); return; }
     const v = video();
     if (v && (v.duration > minDuration || v.duration === Infinity || manual)) { missing = 0; mount(); }
     else if (!v && ++missing > 2) unmount();
