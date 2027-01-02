@@ -129,6 +129,7 @@ const Credits = lazy(() => import("./pages/Credits"));
 const ChameleonMethod = lazy(() => import("./pages/ChameleonMethod"));
 const ProGiftClaim = lazy(() => import("./pages/ProGiftClaim"));
 const ProChameleonClaim = lazy(() => import("./pages/ProChameleonClaim"));
+const TryPro = lazy(() => import("./pages/TryPro"));
 const Blog = lazy(() => import("./pages/Blog"));
 const BlogPostPage = lazy(() => import("./pages/BlogPost"));
 
@@ -246,6 +247,9 @@ const APP_ROUTES = (
                 <Route path="/gift" element={<GiftClaim />} />
                 <Route path="/pro-gift" element={<ProGiftClaim />} />
                 <Route path="/pro-chameleon" element={<ProChameleonClaim />} />
+                <Route path="/try" element={<TryPro />} />
+                <Route path="/test" element={<Navigate to="/try" replace />} />
+                <Route path="/tester" element={<Navigate to="/try" replace />} />
                 <Route path="/thechameleonmethod" element={<ChameleonMethod />} />
                 <Route path="/credits" element={<Credits />} />
                 <Route path="/mieoframes" element={<MieoFrames />} />

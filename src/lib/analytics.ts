@@ -39,6 +39,8 @@ export type AnalyticsEvent =
   | "word_turned_green"
   | "gold_word_tapped"
   | "daily_goal_reached"
+  | "tester_picked"
+  | "tester_joined"
   | "paywall_viewed"
   | "checkout_started"
   | "upgrade_completed"
