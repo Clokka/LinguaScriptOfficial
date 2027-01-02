@@ -16,6 +16,8 @@
 //   cueSelector      — read the subtitles only from these pieces on the page,
 //                      never from caught files (Disney+ sends its subtitles in
 //                      tiny files, so the newest one is not the current line)
+//   watchPath        — only show LinguaScript on addresses that match this, so
+//                      trailers on the pages where you choose a film don't count
 //   videoId()        — which video is playing, for feeds with many videos
 //   note             — what to tell the learner
 //
@@ -87,6 +89,7 @@
       origins: ['https://www.disneyplus.com/*'],
       // The player lives in open shadow roots: <disney-web-player> for the video,
       // <timed-text-override-region> for the subtitles.
+      watchPath: /\/(play|video)\//,
       cueSelector: '.hive-subtitle-renderer-cue, .dss-subtitle-renderer-cue',
       subtitleSelectors: ['.hive-subtitle-renderer-cue-window', '.hive-subtitle-renderer-cue', '.dss-subtitle-renderer-cue-window', '.dss-subtitle-renderer-cue'],
       controlSelectors: ['.controls__footer', '[class*="controls__bottom" i]'],
